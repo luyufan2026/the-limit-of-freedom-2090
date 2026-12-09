@@ -14,3 +14,7 @@ https://creativecommons.org/licenses/by/4.0/
 https://freesound.org/people/tim.kahn/sounds/99480/
 CC BY 4.0, preview faded and mixed into the outage.
 https://creativecommons.org/licenses/by/4.0/
+
+The harbor reflections were written for this project and rendered locally with Kokoro-82M v1.0 (Apache-2.0).
+https://huggingface.co/hexgrad/Kokoro-82M
+English presets: Nicole, Michael, Adam. Mandarin presets: Xiaoxiao, Yunxi, Yunjian.
