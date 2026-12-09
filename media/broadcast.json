@@ -1,0 +1,13 @@
+{
+  "voice": "../audio/christmas-bulletin.m4a",
+  "voiceCaptions": [
+    [0.28, "Good evening, and Merry Christmas."],
+    [2.38, "The lights are on at Harbor Plaza,"],
+    [4.13, "and people are gathering for tonight’s fireworks."],
+    [6.77, "You can tune the colors and sounds to your liking"],
+    [9.10, "through your personal perception channel."],
+    [10.98, "Find a spot by the water."],
+    [12.60, "The show is about to begin."],
+    [14.27, ""]
+  ]
+}
