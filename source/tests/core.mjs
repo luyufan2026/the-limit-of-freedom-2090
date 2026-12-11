@@ -41,7 +41,7 @@ try {
   const modes = ['rainforest', 'cyberpunk', 'french'];
   const blend = page.getByRole('slider', { name: 'Perception Blend' });
   for (const [index, mode] of modes.entries()) {
-    await page.keyboard.press(String(index + 1));
+    await page.locator('.perception-option').nth(index).click();
     await at(expected => {
       const view = window.__experience.snapshot();
       return view.mode === expected && !view.transitioning && view.visited.includes(expected);
