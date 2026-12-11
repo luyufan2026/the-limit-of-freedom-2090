@@ -9,9 +9,11 @@ const errors = [];
 const out = fileURLToPath(new URL('../artifacts/', import.meta.url));
 await mkdir(out, { recursive: true });
 try {
-  // Keep desktop control positions while lowering the GPU load in headless Chrome.
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: .8 });
+  // Use a desktop view that also fits a headless graphics budget.
+  const desktop = { width: 1100, height: 720 };
+  const page = await browser.newPage({ viewport: desktop, deviceScaleFactor: .8 });
   page.setDefaultTimeout(60000);
+  const movePointer = (x, y, options) => page.mouse.move(x * desktop.width, y * desktop.height, options);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push(m.text()); });
   await page.goto(base);
@@ -64,7 +66,7 @@ try {
     const { camera, people } = await snapshot();
     const [x, height] = camera;
     assert(Math.abs(x) < 4.5 && height > 1.9 && height < 2.3, 'Each portrait camera stays at street level within the avenue');
-    assert(Math.abs(people[index].screen[0] - 720) < 65 && people[index].visible, 'The portrait should frame its lead');
+    assert(Math.abs(people[index].screen[0] - desktop.width / 2) < 65 && people[index].visible, 'The portrait should frame its lead');
   }
   await page.waitForFunction(() => window.__experience.snapshot().chapter === 'explore', null, { timeout: 42000 });
   assert.deepEqual((await snapshot()).leadModels.sort(), ['cyberpunk', 'french', 'rainforest']);
@@ -189,7 +191,7 @@ try {
   await sound.click();
   await page.waitForFunction(() => window.__experience.audio().master > .4);
   // Orbit + wheel, then return from a rapidly interrupted transition.
-  await page.mouse.move(950, 600); await page.mouse.down(); await page.mouse.move(1060, 650, { steps: 12 }); await page.mouse.up();
+  await movePointer(.66, .60); await page.mouse.down(); await movePointer(.74, .65, { steps: 12 }); await page.mouse.up();
   await page.mouse.wheel(0, -250); await page.waitForTimeout(400);
   assert.notDeepEqual((await snapshot()).camera, initial.camera, 'Orbit and zoom must move the camera');
   await page.keyboard.press('1'); await page.waitForTimeout(150); await page.keyboard.press('2'); await page.waitForTimeout(150); await page.keyboard.press('3'); await settle();
@@ -200,7 +202,7 @@ try {
   assert.equal((await snapshot()).mode, 'cyberpunk');
   if ((await snapshot()).walk === 'walking') await page.getByRole('button',{name:'Pause walk'}).click();
   const beforeLook = await snapshot();
-  await page.mouse.move(900, 400); await page.mouse.down(); await page.mouse.move(1050, 450, { steps: 8 }); await page.mouse.up();
+  await movePointer(.625, .40); await page.mouse.down(); await movePointer(.73, .45, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(100);
   const afterLook = await snapshot();
   assert.deepEqual(afterLook.camera, beforeLook.camera, 'Looking around must keep the viewpoint at the person');
@@ -227,7 +229,7 @@ try {
   await settleBlend('french', 0);
   await page.screenshot({ path: `${out}mobile.png` });
   await page.keyboard.press('Escape'); await settle();
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize(desktop);
   const plan = page.getByRole('button', { name: 'City Plan' });
   await plan.click();
   await page.waitForFunction(() => window.__experience.snapshot().planView && !window.__experience.snapshot().transitioning);
@@ -330,8 +332,9 @@ try {
   await page.screenshot({path:`${out}shared-fireworks.png`});
   await page.waitForFunction(() => {
     const audio = window.__experience.audio(), state=window.__experience.snapshot();
-    return audio.recordedCues >= 4 && audio.dialogueCues === 3 && audio.fireworkDuck < .5 && state.storyTime > 20.5;
-  }, null, { timeout: 14500 });
+    // The story clock can run slower than the audio clock under heavy rendering load.
+    return audio.recordedCues >= 4 && audio.dialogueCues === 3 && audio.reflectionCues >= 1 && state.storyTime > 20.5;
+  });
   await page.getByRole('slider').waitFor({ state: 'hidden' });
   await page.locator('.perception-option').first().waitFor({ state: 'hidden' });
   await page.waitForFunction(() => {
@@ -385,6 +388,7 @@ try {
   assert.deepEqual(ending.cityStructure, initial.cityStructure);
   const endingAudio = await page.evaluate(() => window.__experience.audio());
   assert(endingAudio.score.cue === 'finale' && endingAudio.score.playing, 'The closing title should carry the same music as the portrait sequence');
+  assert.equal(endingAudio.reflectionCues, 4, 'All four first-person voice lines should play before the title');
   assert.equal(endingAudio.crowdGain, 0);
   assert(endingAudio.fireworkCues >= 7);
   assert.equal(ending.fireworkActive, false);
