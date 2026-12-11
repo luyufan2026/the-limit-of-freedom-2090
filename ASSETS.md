@@ -1,6 +1,8 @@
 # Asset and dependency sources
 
-Buildings, street furniture, vegetation, cars, people, lighting strips and shop signs use geometry generated in this project. The new tropical vegetation, classical stonework and animated holograms are procedural. Billboard graphics use an original canvas atlas. Clouds and water are rendered in real time, and the four ambient loops, outage pulses, footsteps and firework booms use Web Audio synthesis. Licensed recordings supply the audible gasp, yell, and human dialogue during the outage. The tower’s news ribbon, presenter, and three private assistant portraits are modeled in Three.js and the network miniatures are original canvas artwork. The provisional English bulletin uses HeyGen Voice public voice Annie – Lifelike, and the Traditional Chinese bulletin uses Chihming – Warm & Measured. Their local AAC tracks are 16.57 and 18.18 seconds long. Local scanned material maps and an HDR lighting map are listed below. The HDR map lights surfaces and the visible sky is rendered by the atmosphere shader. The scene compresses the geography of Manhattan. Landmark models and street posters were created for this project.
+The city geometry, street furniture, vehicles, light strips, and signs were generated for the project. The billboard atlas and network miniatures use original canvas artwork. The tower ribbon, presenter, and three assistant portraits were modeled in Three.js. The six detailed character models use the Rocketbox sources listed below.
+
+Clouds and water are rendered in real time. A local HDR map lights the surfaces, and a shader draws the visible sky. Web Audio synthesizes the four ambient loops, outage pulses, footsteps, and firework booms. Local recordings provide the crowd reactions, news, dialogue, and music.
 
 | Resource | Source | License / usage |
 | --- | --- | --- |
@@ -15,21 +17,34 @@ Buildings, street furniture, vegetation, cars, people, lighting strips and shop 
 | what happened here.wav by tim.kahn | https://freesound.org/people/tim.kahn/sounds/99480/ | CC BY 4.0, local MP3 preview, mixed into the outage |
 | 《圣诞结》 performed by Eason Chan | User-supplied screen recording | Edited accompaniment excerpt for the opening. Vocals were reduced with [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui), and an instrumental phrase reprises for the street montage. |
 | “Photograph” and “Some Other Place” by Arcade Fire and Owen Pallett | User-supplied screen recordings of the [Her original score](https://www.milanrecords.com/release/her/) | Audio-only excerpts. “Photograph” scores the countdown and “Some Other Place” scores the three-person sequence through the closing title. |
+| English and Mandarin news bulletin | HeyGen Voice public voices Annie – Lifelike and Chihming – Warm & Measured | Generated for this project and stored locally as `news-en.m4a` and `news-zh.m4a`. |
 | Firework reflections in English and Mandarin | [Kokoro-82M v1.0](https://huggingface.co/hexgrad/Kokoro-82M) | Original dialogue rendered locally with an Apache-2.0 voice model. Three distinct voice presets per language, delivered as self-hosted MP3 clips with AAC fallback. |
 | Courier Prime by Quote-Unquote Apps | https://github.com/google/fonts/tree/main/ofl/courierprime | SIL Open Font License 1.1, local Regular and Bold WOFF2 |
-| Three lead character GLBs | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), prepared in [Avatar Studio](https://github.com/memoriesrohit/avatar-studio) | MIT, © 2020 Microsoft. Files `marcus_formal`, `ryan_smart`, and `aisha_formal` were adapted into the rainforest, cyberpunk, and French leads. Extra outfits and clips were removed. Textures and geometry were compressed, and idle, walk, eye and expression data were retained. See [licence](./people/LICENSE.txt). |
-| Three street resident GLBs | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), prepared in [Avatar Studio](https://github.com/memoriesrohit/avatar-studio) | MIT, © 2020 Microsoft. `arjun_smart`, `kenji_formal`, and `olivia_smart` retain compressed skin textures, idle clips, and walk cycles. Models share textures and geometry across residents. See [licence](./people/LICENSE.txt). |
-| Character mesh decoder | [meshoptimizer 1.3.0 reference decoder](https://github.com/zeux/meshoptimizer/blob/v1.3/js/meshopt_decoder_reference.js) | MIT. Included in JavaScript form for compatibility with the site’s script policy. See [licence](./people/LICENSE-meshoptimizer.txt). |
+| Three lead character GLBs | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), prepared in [Avatar Studio](https://github.com/memoriesrohit/avatar-studio) | MIT, © 2020 Microsoft. Files `marcus_formal`, `ryan_smart`, and `aisha_formal` were adapted into the rainforest, cyberpunk, and French leads. Extra outfits and clips were removed. Textures and geometry were compressed, and idle, walk, eye and expression data were retained. See [licence](source/public/people/LICENSE.txt). |
+| Three street resident GLBs | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), prepared in [Avatar Studio](https://github.com/memoriesrohit/avatar-studio) | MIT, © 2020 Microsoft. `arjun_smart`, `kenji_formal`, and `olivia_smart` retain compressed skin textures, idle clips, and walk cycles. Models share textures and geometry across residents. See [licence](source/public/people/LICENSE.txt). |
+| Character mesh decoder | [meshoptimizer 1.3.0 reference decoder](https://github.com/zeux/meshoptimizer/blob/v1.3/js/meshopt_decoder_reference.js) | MIT. Included in JavaScript form for compatibility with the site’s script policy. See [licence](source/public/people/LICENSE-meshoptimizer.txt). |
 | Three.js + OrbitControls | https://github.com/mrdoob/three.js | MIT |
 | React + React DOM | https://github.com/facebook/react | MIT |
-| Vite | https://github.com/vitejs/vite | MIT |
+| Vite and its React plugin | https://github.com/vitejs/vite and https://github.com/vitejs/vite-plugin-react | MIT |
 | TypeScript | https://github.com/microsoft/TypeScript | Apache-2.0 |
 | Playwright (development checks) | https://github.com/microsoft/playwright | Apache-2.0 |
 
-The 3D experience has no network asset dependency after the local JavaScript loads. Installed package license notices remain in their respective `node_modules` packages and their upstream repositories. No provider watermarks or licensed project media were removed or reused from the parent project.
+The website loads its media from the same host. The application and test dependencies are recorded in `source/package.json` and `source/package-lock.json`. npm installs the package license notices with each dependency. Commercial music entries record the source of the excerpts. Music licensing documentation is still to be verified separately.
 
-Architecture references:
+## Design references
+
+User-supplied maps of Paris and Mexico City informed the circular junction and the radial layout of the fictional city. User-supplied visual references informed the waterfront skyline, the tower's scale, street materials, and the use of haze and soft light.
 
 - [Empire State Building architecture](https://www.esbnyc.com/about/architecture-design) for limestone tiers, vertical lines, and the mast.
 - [United Nations visitor services](https://www.un.org/en/visit/about-us) and [General Assembly Building](https://www.un.org/ungifts/general-assembly-building) for the glass Secretariat slab and low Assembly Hall.
 - [NYC Landmarks Preservation Commission, SoHo-Cast Iron Historic District](https://s-media.nyc.gov/agencies/lpc/arch_reports/1798.pdf) for ground-floor columns, repeated bays, and cornice profiles.
+
+## Production tools
+
+| Tool | Use in this project |
+| --- | --- |
+| OpenAI Codex | Assisted with implementation, debugging, browser tests, and release checks. |
+| HeyGen Voice | Generated the two local news recordings. |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Rendered the four reflections in English and Mandarin using local inference. |
+| [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) MDX-Net model | Reduced vocals in the supplied “圣诞结” recording. |
+| [ONNX Runtime](https://onnxruntime.ai/) and [FFmpeg](https://ffmpeg.org/) | Ran the local audio models and edited or encoded the audio. The website uses the finished audio files. |
