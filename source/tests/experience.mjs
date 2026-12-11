@@ -9,7 +9,9 @@ const errors = [];
 const out = fileURLToPath(new URL('../artifacts/', import.meta.url));
 await mkdir(out, { recursive: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  // Keep desktop control positions while lowering the GPU load in headless Chrome.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: .8 });
+  page.setDefaultTimeout(60000);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push(m.text()); });
   await page.goto(base);
