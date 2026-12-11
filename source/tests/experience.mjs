@@ -252,6 +252,11 @@ try {
   await nextStep.waitFor();
   assert.equal(await networkControl.getAttribute('data-next'), 'true');
   await nextStep.click();
+  // The aerial shot can hand off to the countdown as soon as the network visit is recorded.
+  await page.waitForFunction(() => {
+    const state = window.__experience.snapshot();
+    return state.networkView && state.camera[1] > 70;
+  });
   await page.waitForFunction(() => {
     const state = window.__experience.snapshot();
     return state.networkVisited && state.projections >= 6 && state.networkSectors === 12;
@@ -261,7 +266,6 @@ try {
   assert.equal(linked.cityUUID, initial.cityUUID);
   assert.equal(linked.people.length, 3);
   assert.equal(linked.networkLinks, initial.people.length + initial.walkers.length + initial.districtPedestrians.length);
-  assert(linked.camera[1] > 70);
   await page.screenshot({ path: `${out}perception-network.png` });
   await page.waitForFunction(() => window.__experience.snapshot().countdown === 30, null, { timeout: 80000 });
   assert.equal((await page.evaluate(() => window.__experience.audio())).score.cue, 'countdown');

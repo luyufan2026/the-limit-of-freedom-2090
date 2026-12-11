@@ -48,7 +48,7 @@ The root contains the published GitHub Pages files. The editable project is in `
 | `source/src/broadcast.ts`, `source/src/soundscape.ts`, `source/src/fireworks.ts` | Run the tower broadcast and sync the sound and fireworks |
 | `source/src/locale.ts`, `source/src/firework-dialogue.ts`, `source/src/private-assistant.ts` | Keep dialogue, captions, and assistant choices together |
 | `source/public/` | Audio, models, fonts, textures, and license notices used by the build |
-| `source/tests/experience.mjs` | Playwright browser checks for the city, controls, and story |
+| `source/tests/` | Playwright browser checks for the city, controls, and story |
 | `source/package.json`, `source/package-lock.json`, `source/vite.config.ts`, `source/tsconfig.json` | Dependencies, build settings, and TypeScript settings |
 
 ## Run locally
@@ -68,7 +68,7 @@ Open [http://127.0.0.1:5174/](http://127.0.0.1:5174/). The lockfile pins the ins
 
 - Run `npm run build` to check TypeScript and build into `source/dist/`.
 - Run `npm run preview` to open the built version at [http://127.0.0.1:4174/](http://127.0.0.1:4174/).
-- With the development server running, open another terminal in `source/` and run `npm test`. The test uses Playwright and an installed Google Chrome. It follows the full story, so allow a few minutes. Set `DEMO_URL` if the dev server uses a different port. The test writes screenshots into `source/artifacts/`.
+- With the development server running, open another terminal in `source/`. Run `npm run test:core` for the main controls and story, or `npm test` for the wider set of checks and screenshots in `source/artifacts/`. Both use Playwright and an installed Google Chrome. Set `DEMO_URL` if the dev server uses a different port.
 
 GitHub Pages serves the root of `main` at the [live website](https://luyufan2026.github.io/the-limit-of-freedom-2090/). The Vite build uses relative asset paths so it can run under the project URL. A local build writes to `source/dist/` and leaves the deployed root files in place.
 
