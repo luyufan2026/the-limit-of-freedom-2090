@@ -3,7 +3,7 @@ import { STORY_RATE } from './story';
 import { copy, newsScript, type Language } from './locale';
 
 /** Draws the tower's news ribbon and countdown, using the recording clock for news captions. */
-export function createBroadcast(scene: T.Scene, summit: T.Vector3, renderer: T.WebGLRenderer) {
+export function createBroadcast(scene: T.Scene, summit: T.Vector3, renderer: T.WebGLRenderer, preview = false) {
   const root = new T.Group();
   root.position.copy(summit).y -= 24;
   scene.add(root);
@@ -178,7 +178,9 @@ export function createBroadcast(scene: T.Scene, summit: T.Vector3, renderer: T.W
   const narration = new Audio();
   narration.preload = 'none';
   narration.volume = .87;
-  narration.defaultPlaybackRate = STORY_RATE;
+  // Keep the recorded presenter at her natural cadence, independent of the slower camera clock.
+  const speechRate = preview ? 1 : STORY_RATE;
+  narration.defaultPlaybackRate = speechRate;
   let closeup = false, muted = true;
 
   function drawRibbon(count: number | null) {
@@ -266,15 +268,18 @@ export function createBroadcast(scene: T.Scene, summit: T.Vector3, renderer: T.W
     setLanguage,
     begin() {
       closeup = true;
-      narration.playbackRate = STORY_RATE;
+      narration.playbackRate = speechRate;
       narration.currentTime = 0;
       narration.muted = muted;
       void narration.play().catch(() => {});
     },
     end,
-    done: (time: number) => time > newsScript[language].duration + .65 && (narration.paused || narration.ended || time > newsScript[language].duration + 3),
+    done: (time: number) => {
+      const duration = newsScript[language].duration * STORY_RATE / speechRate;
+      return time > duration + .65 && (narration.paused || narration.ended || time > duration + 3);
+    },
     caption(time: number) {
-      const clock = narration.currentTime || time;
+      const clock = narration.currentTime || time * speechRate / STORY_RATE;
       let line = '';
       for (const [begin, text] of newsScript[language].captions) if (begin <= clock) line = text;
       return line;
@@ -286,7 +291,7 @@ export function createBroadcast(scene: T.Scene, summit: T.Vector3, renderer: T.W
       const live = count === null;
       planet.rotation.x = live ? .15 : .14 + Math.sin(time*.33)*.061;
       planet.rotation.z = live ? .18 : .18 + Math.sin(time*.44)*.041;
-      const clock = narration.currentTime || time;
+      const clock = narration.currentTime || time * speechRate / STORY_RATE;
       scan.value = time;
       opacity.value = signal;
       isLive.value = Number(live);

@@ -3,16 +3,39 @@ import {chromium} from '@playwright/test';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
   const page=await browser.newPage({viewport:{width:1100,height:700},deviceScaleFactor:.8});
-  await page.addInitScript(()=>{const clock=performance.now.bind(performance),frame=requestAnimationFrame.bind(window);const start=clock();performance.now=()=>start+(clock()-start)*5;window.requestAnimationFrame=cb=>frame(()=>cb(performance.now()));});
+  // Accelerate the long camera holds only. Media playback uses a real-time clock.
+  await page.addInitScript(() => {
+    const clock = performance.now.bind(performance);
+    const frame = requestAnimationFrame.bind(window);
+    let start = clock(), origin = start, rate = 5;
+    performance.now = () => origin + (clock() - start) * rate;
+    window.requestAnimationFrame = callback => frame(() => callback(performance.now()));
+    window.setRate = value => {
+      origin = performance.now();
+      start = clock();
+      rate = value;
+    };
+  });
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(process.env.DEMO_URL||'http://127.0.0.1:5201/',{waitUntil:'domcontentloaded'});
+  const snapshot = () => page.evaluate(() => window.__experience.snapshot());
+  await page.getByText('Visual Q · Preview').waitFor({timeout:90000});
+  const city = (await snapshot()).cityUUID;
+  await page.screenshot({path:'/private/tmp/visualq-opening.png'});
   await page.getByRole('button',{name:'English',exact:true}).click();
   await page.getByText('The Birth of Perception Technology').waitFor();
+  await page.waitForFunction(()=>window.__experience.audio().lineIndex===0);
+  assert.equal((await snapshot()).cityUUID,city);
   await page.getByRole('button',{name:'Skip prologue'}).click();
+  await page.waitForFunction(()=>window.__experience.snapshot().leadModels.length===3);
+  await page.waitForFunction(()=>window.__experience.snapshot().previewIndex===7);
   await page.getByRole('heading',{name:'Elias Morgan'}).waitFor();
   await page.getByRole('button',{name:'Activate perception interface'}).click();
+  await page.waitForFunction(()=>window.__experience.audio().lineIndex===7);
   await page.getByRole('button',{name:'Restore the forest'}).click();
   assert.equal(await page.getByRole('slider').inputValue(),'100');
+  await page.waitForFunction(()=>window.__experience.snapshot().weights.rainforest>.95);
+  await page.screenshot({path:'/private/tmp/visualq-elias.png'});
   await page.getByRole('button',{name:'Continue →'}).click();
   await page.getByRole('heading',{name:'Adrian Lin'}).waitFor();
   await page.getByRole('button',{name:'Enable neural interface'}).click();
@@ -22,14 +45,17 @@ try{
   await page.getByRole('button',{name:'Activate perception interface'}).click();
   await page.getByRole('button',{name:'Load last Christmas'}).click();
   assert.equal(await page.getByRole('slider').inputValue(),'88');
-  await page.screenshot({path:'/private/tmp/linger-v2-morning.png'});
+  await page.waitForFunction(()=>window.__experience.snapshot().weights.french>.80);
+  assert.equal((await snapshot()).cityUUID,city);
+  await page.screenshot({path:'/private/tmp/visualq-camille.png'});
   await page.getByRole('button',{name:'Enter the city →'}).click();
-  await page.getByRole('button',{name:'Enter the city',exact:true}).waitFor({timeout:90000});
+  await page.waitForFunction(()=>window.__experience.snapshot().chapter==='opening');
+  assert.equal((await snapshot()).cityUUID,city);
   assert.equal(await page.locator('main').getAttribute('data-narrative'),'cityExploration');
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('linger.narrative-v2.memory')).length),3);
   assert.deepEqual(errors,[]);
   if(process.env.FULL_CITY==='1'){
-    await page.getByRole('button',{name:'Enter the city',exact:true}).click();
+
     await page.waitForFunction(()=>window.__experience.snapshot().chapter==='explore',null,{timeout:150000});
     const initial=await page.evaluate(()=>window.__experience.snapshot());
     assert(initial.fountainPosition,'A physical fountain must be placed');
@@ -41,6 +67,7 @@ try{
     }
     await page.getByRole('button',{name:'Go to the fountain'}).click();
     await page.getByRole('heading',{name:'Camille',exact:true}).waitFor();
+    await page.waitForFunction(()=>window.__experience.audio().lineIndex===10);
     const camera=await page.evaluate(()=>window.__experience.snapshot());
     assert.equal(camera.fountainView,true);
     for(let i=0;i<3;i++)await page.getByRole('button',{name:'Continue →'}).click();
@@ -64,7 +91,10 @@ try{
       await page.locator('.v2-safety').waitFor();
       await page.getByRole('button',{name:'Restore physical reality'}).click();
       await page.waitForFunction(()=>window.__experience.snapshot().split==='faces',null,{timeout:90000});
+      await page.evaluate(()=>window.setRate(1));
       await page.waitForFunction(()=>window.__experience.snapshot().split==='harbor',null,{timeout:90000});
+      await page.waitForFunction(()=>window.__experience.audio().reflectionCues===3,null,{timeout:90000});
+      await page.evaluate(()=>window.setRate(5));
       await page.waitForFunction(()=>window.__experience.snapshot().chapter==='finale',null,{timeout:180000});
       assert.equal(await page.locator('main').getAttribute('data-narrative'),'postExperience');
       await page.getByRole('button',{name:'Archives',exact:true}).click();
@@ -78,5 +108,5 @@ try{
       console.log('Passed V2 actual countdown, safety fallback, split views, closing title, archives and replay memory.');
     }
   }
-  console.log('Passed actual browser: language, prologue skip, three device interactions, live room blend, persistent memory, city handover.');
+  console.log('Passed actual browser: language, prologue skip, three device interactions, live city blend, persistent memory, city handover.');
 }finally{await browser.close();}

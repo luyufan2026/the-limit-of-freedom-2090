@@ -18,14 +18,16 @@ import type { Narrative } from './narrative/state';
 const initialDrama = { split: null as 'faces' | 'harbor' | null, phase: 0, storyTime: 0, mode: 'rainforest' as Mode, countdown: null as number | null };
 
 /** Connects the page controls and localized text to the scene and sound engines. */
-function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; initialLanguage?: Language; onReplay?: () => void }) {
+function App({ narrative }: { narrative?: Narrative }) {
   const host = useRef<HTMLDivElement>(null);
   const experience = useRef<HTMLElement>(null);
   const engine = useRef<Experience | null>(null);
   const sound = useRef<Soundscape | null>(null);
   const voice = useRef<ReturnType<typeof createAssistantVoice> | null>(null);
   const languageRef = useRef<Language>('en');
-  const [language, setLanguage] = useState<Language>(initialLanguage ?? 'en');
+  const [language, setLanguage] = useState<Language>('en');
+  const [inPrelude, setInPrelude] = useState(false);
+  const previewMix = useRef<{mode: Mode; strength: number}>({mode:'physical',strength:0});
   const t = copy[language];
   const [approach, setApproach] = useState(false);
   const [dramatic, setDramatic] = useState(initialDrama);
@@ -205,8 +207,9 @@ function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; 
     setAudioActive(!mutedRef.current);
     engine.current?.setMuted(mutedRef.current);
     voice.current?.mute(mutedRef.current);
-    sound.current?.change(mode, !mutedRef.current, blend / 100);
-  }, [ready, error, mode, blend]);
+    const current = inPrelude ? previewMix.current : { mode, strength: blend / 100 };
+    sound.current?.change(current.mode, !mutedRef.current, current.strength);
+  }, [ready, error, mode, blend, inPrelude]);
 
   useEffect(() => {
     function key(event: KeyboardEvent) {
@@ -248,12 +251,41 @@ function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; 
     if (value === 0) voice.current?.stop();
     sound.current?.change(mode, !mutedRef.current && audioStarted.current, value / 100);
   }
+  const mixPrelude = useCallback((mode: Mode, strength: number) => {
+    previewMix.current = {mode, strength};
+    sound.current?.change(mode, !mutedRef.current, strength);
+  }, []);
+
+  const cueLine = useCallback((index: number) => {
+    sound.current?.speakPreview(index);
+    return () => sound.current?.stopPreviewLine();
+  }, []);
+
+  function enter(next: Language) {
+    if (!narrative) return start(next);
+    languageRef.current = next;
+    setLanguage(next);
+    document.documentElement.lang = next;
+    document.title = copy[next].title + ' · Visual Q Preview';
+    audioStarted.current = true;
+    setAudioActive(!mutedRef.current);
+    sound.current?.setLanguage(next);
+    sound.current?.change('physical', !mutedRef.current, 0);
+    engine.current?.preparePreview();
+    setInPrelude(true);
+  }
+
   function start(next: Language) {
+    if (narrative) {
+      engine.current?.configureInitial(narrative.configurations);
+      sound.current?.stopPreviewLine();
+    }
+    setInPrelude(false);
     if (!engine.current?.start(next)) return;
     languageRef.current = next;
     setLanguage(next);
     document.documentElement.lang = next;
-    document.title = copy[next].title;
+    document.title = copy[next].title + (narrative ? ' · Visual Q Preview' : '');
     audioStarted.current = true;
     setAudioActive(!mutedRef.current);
     engine.current.setMuted(mutedRef.current);
@@ -262,8 +294,14 @@ function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; 
     sound.current?.beginOpening();
   }
   function replay() {
-    if(narrative && onReplay){ narrative.resetStory(); onReplay(); return; }
-    if (engine.current?.replay()) setAudioActive(false);
+    if (!engine.current?.replay()) return;
+    narrative?.resetStory();
+    setAudioActive(false);
+    audioStarted.current = false;
+    setInPrelude(false);
+    setLanguage('en');
+    setPrivateReady(false);
+    setAssistantReply('');
   }
 
   const inFountain = narrative?.chapter==='fountainEncounter'||narrative?.chapter==='perceptionSharing';
@@ -273,27 +311,18 @@ function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; 
   const personalFault = chapter === 'climax' && dramatic.phase < NETWORK_BEAT && dramatic.mode !== 'physical';
   const allPerspectivesViewed = visited.length === PEOPLE.length;
   const nextIsNetwork = allPerspectivesViewed && !networkVisited;
-  const reflection = dramatic.split === 'harbor' ? (narrative?closingLineAt:reflectionAt)(dramatic.storyTime, language) : undefined;
+  const reflection = dramatic.split === 'harbor' ? (narrative ? closingLineAt : reflectionAt)(dramatic.storyTime, language) : undefined;
 
-  const spoken = useRef('');
-  useEffect(()=>{
-    if(!narrative||!reflection||!audioActive||paused||typeof speechSynthesis==='undefined')return;
-    if(spoken.current===reflection.text)return;
-    spoken.current=reflection.text;
-    const utterance=new SpeechSynthesisUtterance(reflection.text);
-    utterance.lang=language==='en'?'en-US':'zh-TW';
-    utterance.rate=.9;
-    speechSynthesis.speak(utterance);
-    return ()=>speechSynthesis.cancel();
-  },[Boolean(narrative),reflection?.text,audioActive,paused,language]);
-  return <main ref={experience} className="experience" aria-label={t.title} data-chapter={chapter} data-narrative={narrative?.chapter}>
+  return <main ref={experience} className="experience" aria-label={t.title} data-chapter={chapter} data-narrative={chapter==='intro'&&!inPrelude?'language':narrative?.chapter}>
     <div className="viewport" ref={host} />
-    {chapter === 'intro' && ready && !error && <section className="entry" aria-label="Language · 語言">
+    {inPrelude && narrative && engine.current && <Prelude engine={engine.current} narrative={narrative}
+      language={language} paused={paused} onMix={mixPrelude} cueLine={cueLine} onComplete={start} />}
+    {chapter === 'intro' && !inPrelude && ready && !error && <section className="entry" aria-label="Language · 語言">
+      {narrative && <p className="visual-q-label">Visual Q · Preview</p>}
       <h1>{t.title}</h1>
       <div className="language-select">
-        {initialLanguage ? <button className="story-button" onClick={()=>start(initialLanguage)}>{initialLanguage==='en'?'Enter the city':'進入城市'}</button> : <>
-        <button className="story-button" lang="zh-Hant" onClick={() => start('zh-Hant')}>繁體中文</button>
-        <button className="story-button" lang="en" onClick={() => start('en')}>English</button></>}
+        <button className="story-button" lang="zh-Hant" onClick={() => enter('zh-Hant')}>繁體中文</button>
+        <button className="story-button" lang="en" onClick={() => enter('en')}>English</button>
       </div>
     </section>}
     {chapter === 'news' && <section className="news-closeup" aria-label={t.live}>
@@ -380,7 +409,7 @@ function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; 
     </button>
     </>}
     <div className="view-controls">
-      {narrative&&chapter!=='intro'&&chapter!=='finale'&&<button className="corner" aria-label={paused?'Resume story':'Pause story'} onClick={()=>{const next=!paused;setPaused(next);engine.current?.setPaused(next);sound.current?.setPaused(next);if(next)voice.current?.stop();}}>{paused?'▶':'Ⅱ'}</button>}
+      {narrative&&(inPrelude||chapter!=='intro')&&chapter!=='finale'&&<button className="corner" aria-label={paused?'Resume story':'Pause story'} onClick={()=>{const next=!paused;setPaused(next);engine.current?.setPaused(next);sound.current?.setPaused(next);if(next)voice.current?.stop();}}>{paused?'▶':'Ⅱ'}</button>}
       <button className="corner sound" onClick={toggleSound} aria-label={t.sound} aria-keyshortcuts="M" title={t.sound+" (M)"} aria-pressed={audioActive} disabled={!ready || !!error}>
         <span className={`glyph glyph-sound ${audioActive ? '' : 'muted'}`} aria-hidden="true" />
       </button>
@@ -398,7 +427,7 @@ function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; 
       </button>}
     </div>
     {narrative && (chapter==='fault'||chapter==='outage') && dramatic.storyTime<7.5 && <SafetyChoices narrative={narrative} language={language}/>}
-    {narrative && (chapter==='explore'||chapter==='finale') && <CityPanel narrative={narrative} language={language} mode={mode} visited={visited} finale={chapter==='finale'}
+    {narrative && (chapter==='explore'||chapter==='finale') && <CityPanel cueLine={cueLine} narrative={narrative} language={language} mode={mode} visited={visited} finale={chapter==='finale'}
       applyBlend={changeBlend} focus={()=>engine.current?.focusFountain(true)??false}
       view={(next,value)=>engine.current?.setSharedView(next,value/100)}
       listen={(next,value)=>sound.current?.change(next,!mutedRef.current&&audioStarted.current,value/100)}
@@ -417,8 +446,8 @@ function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; 
 }
 function NarrativeApp() {
   const [narrative] = useState(newNarrative);
-  const [language,setLanguage] = useState<Language|null>(null);
+
   if(new URLSearchParams(location.search).get('classic')==='1')return <App/>;
-  return language ? <App narrative={narrative} initialLanguage={language} onReplay={()=>setLanguage(null)}/> : <Prelude narrative={narrative} onComplete={setLanguage}/>;
+  return <App narrative={narrative}/>;
 }
 createRoot(document.getElementById('root')!).render(<NarrativeApp />);

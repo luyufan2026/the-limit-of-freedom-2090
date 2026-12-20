@@ -220,8 +220,37 @@ export function createSoundscape(v2 = false) {
     });
   }
 
+  // The same mixer handles dialogue, pause, visibility and mute. A late decode
+  // cannot start a line after a cut, even when the viewer skips several shots.
+  let lineRequest = 0;
+  let previewLine: AudioBufferSourceNode | undefined;
+  let lineIndex: number | null = null;
+  const previewPath = (index: number) => `visual-q/${language === 'en' ? 'en' : 'zh'}-${index}.mp3`;
+  function stopPreviewLine() {
+    lineRequest++;
+    previewLine?.stop();
+    previewLine = undefined;
+    lineIndex = null;
+  }
+  function speakPreview(index: number) {
+    stopPreviewLine();
+    if (!v2 || !context || !master || !audible) return;
+    const request = lineRequest;
+    const output = master;
+    void loadClip(context, previewPath(index)).then(clip => {
+      if (request !== lineRequest || !clip || !audible) return;
+      lineIndex = index;
+      previewLine = playVoice(clip, output, {
+        offset: 0, duration: clip.duration, rate: 1, volume: 1.08, side: 0,
+      }, () => {
+        if (request !== lineRequest) return;
+        lineIndex = null;
+        previewLine = undefined;
+      });
+    });
+  }
+
   function preloadReflections() {
-    if(v2)return; // V2 dialogue uses optional browser preview speech until final recordings exist.
     const engine = context, current = language;
     if (!engine || loadingReflections.has(current)) return;
     const tracks = reflectionTracks.get(current) ?? dialogue.map(() => undefined);
@@ -230,7 +259,11 @@ export function createSoundscape(v2 = false) {
     loadingReflections.add(current);
     void Promise.all(dialogue.map(async (_, index) => {
       if (tracks[index]) return;
-      const name = v2 ? `v2-closing-${current === 'en' ? 'en' : 'zh'}-${index+1}` : reflectionFile(current, index);
+      if (v2) {
+        tracks[index] = await loadClip(engine, previewPath(14 + index));
+        return;
+      }
+      const name = reflectionFile(current, index);
       tracks[index] = await loadClip(engine, `${name}.mp3`) ?? await loadClip(engine, `${name}.m4a`);
     })).finally(() => loadingReflections.delete(current));
   }
@@ -457,7 +490,6 @@ export function createSoundscape(v2 = false) {
 
   // Keep the first-person reflections close to the listener while the fireworks and score dip in level.
   function playReflections() {
-    if(v2)return;
     if (activeReflection || nextReflection >= dialogue.length || !master || !atmosphere ||
       context?.state !== 'running' || failureStart === null || !audible || document.hidden) return;
     while (nextReflection < dialogue.length) {
@@ -625,14 +657,14 @@ export function createSoundscape(v2 = false) {
     syncVolume();
     syncScore();
     if (!document.hidden) recoverOutput();
-    else if ((scoreCue === 'countdown' || failureStart !== null) && context) void context.suspend().catch(() => {});
+    else if ((v2 || scoreCue === 'countdown' || failureStart !== null) && context) void context.suspend().catch(() => {});
   }
 
   document.addEventListener('visibilitychange', visibility);
   document.addEventListener('fullscreenchange', recoverOutput);
   document.addEventListener('webkitfullscreenchange', recoverOutput);
   return {
-    change, beginFailure,
+    change, beginFailure, speakPreview, stopPreviewLine,
     setPaused(value:boolean) {paused=value;if(context)void (value?context.suspend():context.resume()).catch(()=>{});},
     setLanguage(next: Language) {
       language = next;
@@ -670,12 +702,13 @@ export function createSoundscape(v2 = false) {
       change('physical', enabled, 0);
     },
     snapshot: () => ({
-      mode, audible, strength, state: context?.state, beds: [...beds.keys()],
+      mode, audible, strength, lineIndex, state: context?.state, beds: [...beds.keys()],
       gains: Object.fromEntries([...beds].map(([id, bed]) => [id, bed.gain.value])),
       score: { cue: scoreCue, playing: !!scoreSource, level: scoreGain?.gain.value ?? 0, duck: scoreDuck?.gain.value ?? 1, loop: scoreSource?.loop ?? false },
       fireworkCutoff: fireworksBus?.lowpass.frequency.value, master: master?.gain.value, recordedCues: voiceCount, dialogueCues: dialogueCount, reflectionCues: reflectionCount, fireworkDuck: fireworksBus?.duck.gain.value ?? 1, fireworkCues, failure: failureStart !== null, distance, crowdGain: failureSound?.gain.gain.value ?? 0,
     }),
     dispose: () => {
+      stopPreviewLine();
       stopScore(0);
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('fullscreenchange', recoverOutput);

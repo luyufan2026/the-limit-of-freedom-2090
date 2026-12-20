@@ -103,7 +103,7 @@ export function createExperience(
   const holidays = addHolidayDecor(scene, world.districtStreets,world.streetObstacles.circle);
   world.prepareStreet();
   const snow = addSnowfall(scene);
-  const broadcast = createBroadcast(scene, world.summit, renderer);
+  const broadcast = createBroadcast(scene, world.summit, renderer, v2);
   const christmasTower = createTowerChristmas(scene,world.summit);
   const splitView = createSplitView(renderer, scene, world.people);
   const portraits = createAssistantPortraits(renderer,host);
@@ -117,6 +117,45 @@ export function createExperience(
   function fitBroadcast(weight = 1) {
     const fit = Math.max(1,1.10/camera.aspect);
     camera.position.sub(holoTarget).multiplyScalar(T.MathUtils.lerp(1,fit,weight)).add(holoTarget);
+  }
+  // Visual Q directs the existing city while the theatrical story waits at its intro.
+  // These are camera positions only. All shots share the same scene, models and renderer.
+  let preview: { index: number; progress: number; blend: number } | null = null;
+  const historyShots = [
+    [116,143,309, 18,65,-111, 53],
+    [52,73,158, 8,30,-94, 49],
+    [0,12,32, 0,4,-15, 50],
+    [200,242,203, 16,66,-165, 51],
+    [22,58,22, 0,0,0, 45],
+    [.4,3.3,8.4, -.5,1.65,-8, 47],
+    [116,143,309, 18,65,-111, 53],
+  ];
+  let previewShot: ReturnType<typeof createCameraShot> | undefined;
+  function cuePreview(index: number, amount: number) {
+    if (!v2 || story.chapter !== 'intro') return;
+    const actor = world.people[index - historyShots.length];
+    if (preview?.index !== index) {
+      preview = { index, progress: 0, blend: amount };
+      camera.clearViewOffset();
+      if (actor) {
+        const order = index - historyShots.length;
+        frameShadows(false);
+        world.loadPerception(actor.person.id);
+        previewShot = createStreetPortrait(camera,actor.group.position,order);
+        world.gesture(actor.person.id,streetTime);
+      } else {
+        const [x,y,z,tx,ty,tz,field] = historyShots[index];
+        camera.position.set(x,y,z);
+        camera.fov = field;
+        camera.lookAt(tx,ty,tz);
+        camera.updateProjectionMatrix();
+        const end = new T.Vector3(x + (y > 40 ? -12 : .35),y*.97,z - (y>40 ? 14 : .65));
+        previewShot = createCameraShot(camera,[end],new T.Vector3(tx,ty,tz),field-2);
+        if (index === 3) prepareNetwork();
+        if (index === 5) PEOPLE.forEach(person=>world.loadPerception(person.id));
+      }
+    }
+    preview.blend = amount;
   }
   let narrativeReady = !v2;
   let paused = false;
@@ -269,7 +308,7 @@ export function createExperience(
     if (disposed) return;
     frame = requestAnimationFrame(animate);
     if (document.hidden || suspended || paused) return;
-    const frameInterval = split ? 32 : story.chapter === 'intro' || story.chapter === 'finale' ? 94 : story.chapter === 'news' ? 45 : 0;
+    const frameInterval = split ? 32 : preview ? 32 : story.chapter === 'intro' || story.chapter === 'finale' ? 94 : story.chapter === 'news' ? 45 : 0;
     if (now - renderedAt < frameInterval) return;
     renderedAt = now;
     const realDt = Math.max(0, (now - last) / 1000);
@@ -351,6 +390,8 @@ export function createExperience(
       }
       onChapter(chapter);
     }
+    if (preview) preview.progress = Math.min(1, preview.progress + realDt / 10.5);
+    const previewActor = preview ? preview.index - historyShots.length : -1;
     const exploring = chapter === 'explore';
     const inFestival = story.festival > 0;
     const harborPhase = story.time >= SHARED_LAUNCH && chapter !== 'finale' ? story.time - SHARED_LAUNCH : null;
@@ -368,7 +409,7 @@ export function createExperience(
     const drop = v2 && powerLost ? T.MathUtils.smoothstep(story.time,.15,3.25) : Number(powerLost);
     const towerPulse = countdown !== null && countdown > 0 && !reduced
       ? .8 + .2*Math.pow(.5+.5*Math.cos(story.phase*2*Math.PI/STORY_RATE),3) : 1;
-    const networkTarget = Number(exploring && networkView || chapter === 'climax' && story.phase > NETWORK_BEAT && story.phase < COUNTDOWN_START+3.1);
+    const networkTarget = Number(preview?.index === 3 || exploring && networkView || chapter === 'climax' && story.phase > NETWORK_BEAT && story.phase < COUNTDOWN_START+3.1);
     networkOpacity = T.MathUtils.lerp(networkOpacity, networkTarget, 1 - Math.exp(-dt * 2.7));
     networkLayer?.update(split || powerLost ? 0 : networkOpacity, story.festival, load, drop, reduced, camera);
     const personalInterrupt = chapter === 'climax' && story.phase < NETWORK_BEAT;
@@ -377,12 +418,16 @@ export function createExperience(
     const cinematicTransition = exploring || personalInterrupt || fadingPersonal;
     const amount = (personalInterrupt || fadingPersonal) && lastPersonal !== 'physical' ? strengths[lastPersonal] : sharedView?.blend ?? strength;
     const fade = reduced ? 1 : 1 - Math.exp(-realDt * (exploring && transition ? 4.6 : 18));
-    if (split === 'faces') perception.update('physical', 0, 1);
+    if (preview) {
+      const diverging = preview.index === 5;
+      const lead = world.people[diverging ? Math.min(2, Math.floor(preview.progress*3)) : previewActor];
+      perception.update(lead?.person.id ?? 'physical', diverging ? 1 : preview.blend, blend);
+    } else if (split === 'faces') perception.update('physical', 0, 1);
     else perception.update(cinematicTransition ? signal : 'physical', amount * (1 - drop), fade);
     world.update(perception, streetTime, fountainView ? 'physical' : signal, gridTime, drop*.34, towerPulse);
     fountain?.update(perception,streetTime);
     careerSites?.update(perception,world.powerState().posters,streetTime);
-    const introducing = chapter === 'introductions' ? Math.min(2, Math.floor(story.phase / CHARACTER_BEAT)) : -1;
+    const introducing = previewActor >= 0 ? previewActor : chapter === 'introductions' ? Math.min(2, Math.floor(story.phase / CHARACTER_BEAT)) : -1;
     const subject = world.people[introducing];
     const heading = subject && streetPortraitHeading(subject.group.position, introducing);
     world.animateStreet(motionDt, subject?.person.id ?? mode, streetTime, powerLost ? story.time : null, reduced, fireworks.flash(), heading);
@@ -435,7 +480,13 @@ export function createExperience(
     onStoryAudio(chapter === 'ascent' || chapter === 'harbor' || chapter === 'finale' ? T.MathUtils.smoothstep(camera.position.y, 4, 130) : chapter === 'outage' && !split ? .14 : 0,
       chapter === 'finale' ? 0 : story.festival, story.climaxAt, perception, load, drop, harborPhase, story.time,
       countdown === null ? null : countTime, chapter === 'finale' ? story.phase : null);
-    if (chapter === 'opening') {
+    if (preview) {
+      previewShot?.(preview.progress, reduced);
+      if (previewActor >= 0 && camera.aspect > 1.1) {
+        const width = host.clientWidth, height = host.clientHeight;
+        camera.setViewOffset(width,height,-width*.19,0,width,height);
+      } else if (camera.view?.enabled) camera.clearViewOffset();
+    } else if (chapter === 'opening') {
       const openingProgress = story.phase / OPENING_DURATION;
       const jump = reduced && story.phase > .45;
       shot?.(openingProgress, jump);
@@ -589,6 +640,11 @@ export function createExperience(
   onReady();
   return {
     setMode,
+    cuePreview,
+    previewProgress: () => preview?.progress ?? 0,
+    preparePreview() {
+      if (v2) void world.loadLeads().then(()=>world.loadResidents());
+    },
     setPaused(value:boolean) {paused=value;last=performance.now();broadcast.setPaused(value);},
     setNarrativeReady(value:boolean) { narrativeReady = value; },
     configureInitial(values: Record<PersonalMode,number>) { for(const id of PEOPLE) strengths[id.id] = T.MathUtils.clamp(values[id.id]/100,0,1); },
@@ -611,6 +667,16 @@ export function createExperience(
       void world.loadLeads().then(()=>world.loadResidents());
       renderer.domElement.setAttribute('aria-label',copy[language].visual);
       if (!story.start()) return false;
+      if (preview) {
+        preview = null;
+        previewShot = undefined;
+        camera.clearViewOffset();
+        camera.position.copy(openingEye);
+        camera.lookAt(openingTarget);
+        camera.fov = 53;
+        camera.updateProjectionMatrix();
+        frameShadows(true);
+      }
       controls.enabled = false;
       shot = createCameraShot(camera, [
         new T.Vector3(62,143,202), new T.Vector3(33,174,41),
@@ -676,6 +742,7 @@ export function createExperience(
     // Read-only diagnostics used by the browser checks in development.
     snapshot: () => ({
       mode,
+      previewIndex: preview?.index ?? null,
       fountainView, fountainPosition:fountain?.position.toArray()??null, narrativeReady, sharedView,
       split,
       sharedBlend,

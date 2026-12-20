@@ -49,6 +49,10 @@ User-supplied maps of Paris and Mexico City informed the circular junction and t
 | [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) MDX-Net model | Reduced vocals in the supplied “圣诞结” recording. |
 | [ONNX Runtime](https://onnxruntime.ai/) and [FFmpeg](https://ffmpeg.org/) | Ran the local audio models and edited or encoded the audio. The website uses the finished audio files. |
 
-## Narrative V2 branch
+## Narrative V2 branch · Visual Q Preview
 
-New room, interface, fountain, ecology fixtures, signs and historical animatic geometry are original procedural prototypes. The V2 route uses an original synthesized ambient score from `source/src/soundscape.ts`; the earlier commercial tracks are only used in the classic experience and still require clearance. Optional browser speech synthesis is used as preview narration and closing dialogue, with no claim of human-recorded dialogue or generated voice files. Codex assisted with the new TypeScript modules and test implementation. The assistant simulation runs locally and does not connect to an LLM service.
+Visual Q reuses the original city, tower, waterfront, pedestrians and lead models. Its camera cues, interface, fountain, ecology fixtures and signs are project code. The V2 route uses a procedural ambient score in `source/src/soundscape.ts`. The earlier commercial tracks remain in the classic experience and still require clearance.
+
+The 34 self-hosted MP3 files in `source/public/audio/visual-q/` are synthetic speech rendered locally with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), ONNX Runtime and FFmpeg. Each language has seven historical lines, three assistant greetings, four fountain lines and three closing reflections. Mandarin pronunciation used Misaki. The browser plays these files through Web Audio. It does not download voice models. The original HeyGen bulletin recordings are reused at normal speed in Visual Q. No new HeyGen or human recordings were created for this preview.
+
+Codex assisted with the TypeScript modules and tests. The assistant simulation runs locally and does not connect to an LLM service.

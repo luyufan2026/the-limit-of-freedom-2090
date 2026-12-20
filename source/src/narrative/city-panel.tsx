@@ -12,7 +12,7 @@ const dialogue = [
   ['Adrian',bilingual('Is this part of the new update?','這是新版本的一部分嗎？')],
   ['Camille',bilingual('What update?','什麼新版本？')],
 ] as const;
-export function CityPanel({narrative,language,mode,visited,finale,applyBlend,focus,view,listen,finish,onStage}:{narrative:Narrative;language:Language;mode:Mode;visited:Mode[];finale:boolean;applyBlend:(v:number)=>void;focus:()=>boolean;view:(mode:PersonalMode|null,blend:number)=>void;listen:(mode:Mode,blend:number)=>void;finish:()=>void;onStage:()=>void}) {
+export function CityPanel({cueLine,narrative,language,mode,visited,finale,applyBlend,focus,view,listen,finish,onStage}:{cueLine:(index:number)=>()=>void;narrative:Narrative;language:Language;mode:Mode;visited:Mode[];finale:boolean;applyBlend:(v:number)=>void;focus:()=>boolean;view:(mode:PersonalMode|null,blend:number)=>void;listen:(mode:Mode,blend:number)=>void;finish:()=>void;onStage:()=>void}) {
   const [archive,setArchive]=useState<Archive|null>(null);
   const [step,setStep]=useState(0);
   const [revision,refresh]=useState(0);
@@ -28,6 +28,9 @@ export function CityPanel({narrative,language,mode,visited,finale,applyBlend,foc
   const t=(item:Record<Language,string>)=>item[language];
   const tr=(en:string,zh:string)=>language==='en'?en:zh;
   const stage=narrative.chapter;
+  useEffect(() => {
+    if (stage === 'fountainEncounter') return cueLine(10 + step);
+  }, [cueLine, stage, step]);
   const restore=()=>{view(owner,narrative.configurations[owner]);listen(owner,narrative.configurations[owner]);};
   useEffect(()=>{
     if(stage!=='perceptionSharing')return;
@@ -74,7 +77,7 @@ export function CityPanel({narrative,language,mode,visited,finale,applyBlend,foc
       {archive==='world'&&<><h2>{t(archiveNames.world)}</h2>{history.map(([year,title,description])=><article key={year}><h3>{year} — {t(title)}</h3><p>{t(description)}</p></article>)}<h3>PI External</h3><p>{tr('Lens, Audio Node and portable Core. Recharge and clean the lens each day. Fictional battery, tear-fluid assistance and wireless supply.','鏡片、聽覺節點及隨身核心。每日摘下清潔及充電。虛構電池、淚液輔助及無線供電。')}</p><h3>PI Neural</h3><p>{tr('An experimental implant with an explicit off switch. Both devices are fictional 2090 technologies.','具有主動關閉功能的實驗植入接口。兩者皆為 2090 年虛構科技。')}</p><p>{tr('Shared geometry, identity, traffic safety, emergency signals, consent, original memory integrity and a safe fallback are protected.','共同幾何、身份、交通安全、緊急警報、授權、原始記憶與安全模式均受保障。')}</p></>}
       {archive==='characters'&&<><h2>{t(archiveNames.characters)}</h2>{leads.map(id=><article key={id}><h3>{profiles[id].name} · {profiles[id].age} ({profiles[id].birth})</h3><p>{t(profiles[id].job)} · {profiles[id].employer}<br/>{t(profiles[id].class)}</p><p>{t(profiles[id].background)}</p><p>{t(profiles[id].conflict)}</p><small>{profiles[id].agent} / {profiles[id].alignment} / L{narrative.autonomy[id]}</small></article>)}</>}
       {archive==='memory'&&<><h2>{t(archiveNames.memory)}</h2><p>{tr('Browser-local memory. Retained when the story is replayed.','本機瀏覽器記憶。重播時保留。')}</p>{narrative.memory.length===0&&<p>{tr('No records yet.','尚未有記錄。')}</p>}{narrative.memory.map((item,i)=><article key={i}><h3>{profiles[item.owner]?.agent} · {item.kind}</h3><p>{item.summary}</p><small>{item.reconstructed?tr('Reconstructed content','重建內容'):tr('Recorded event','記錄事件')} · {new Date(item.timestamp).toLocaleString()}</small></article>)}<button onClick={()=>clear?(narrative.clearMemory(),setClear(false),refresh(revision+1)):setClear(true)}>{clear?tr('Confirm permanent memory reset','確認永久清除記憶'):tr('Reset memory','清除記憶')}</button></>}
-      {archive==='technical'&&<><h2>{t(archiveNames.technical)}</h2><p>{tr('Physical Reality / Perception Network / Personal Reality','物理現實 / 感知網路 / 個人現實')}</p><p>{tr('One Three.js scene. The blend controls appearance; consent controls sharing. The network fails at a fixed story cue.','同一 Three.js 場景。融合控制外觀；授權控制共享；網路在固定劇情點失效。')}</p><p>{tr('Agent adapter: simulated. Memory: local browser storage. LLM and ZIV integration are development interfaces. New dialogue uses optional browser preview voices.','智能體接口：模擬。記憶：瀏覽器本機。LLM 與 ZIV 為開發預留。新增對白採用可選瀏覽器預覽語音。')}</p><p>{tr('Network','網路')}: {narrative.network?'online':'safe mode'}</p></>}
+      {archive==='technical'&&<><h2>{t(archiveNames.technical)}</h2><p>{tr('Physical Reality / Perception Network / Personal Reality','物理現實 / 感知網路 / 個人現實')}</p><p>{tr('One Three.js scene. The blend controls appearance; consent controls sharing. The network fails at a fixed story cue.','同一 Three.js 場景。融合控制外觀；授權控制共享；網路在固定劇情點失效。')}</p><p>{tr('Agent adapter: simulated. Memory: local browser storage. LLM and ZIV integration are development interfaces. Visual Q uses the original tower bulletin and locally rendered Kokoro voice tracks.','智能體接口：模擬。記憶：瀏覽器本機。LLM 與 ZIV 為開發預留。Visual Q 沿用原版新聞及本機製作的 Kokoro 語音。')}</p><p>{tr('Network','網路')}: {narrative.network?'online':'safe mode'}</p></>}
     </section>}
     {!archive&&choosing&&person&&!narrative.career.includes(mode as PersonalMode)&&<section className="v2-panel v2-career">
       <small>02 / {person.name} · {person.employer}</small><h2>{person.agent}</h2><p>{t(person.career)}</p><div className="v2-actions"><button onClick={()=>chooseCareer(true)}>{tr('Accept','接受')}</button><button onClick={()=>chooseCareer(false)}>{tr('Keep physical reality','保留物理現實')}</button></div>
