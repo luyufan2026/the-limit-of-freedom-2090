@@ -3,6 +3,21 @@ import { leads, profiles } from './characters';
 
 export const chapters = ['historicalPrologue','eliasMorning','adrianMorning','camilleMorning','cityExploration','fountainEncounter','perceptionSharing','countdown','networkFailure','sharedReality','ending','postExperience'] as const;
 export type NarrativeChapter = typeof chapters[number];
+/** The fixed film controls public events; the agent receives a limited tool list for each chapter. */
+export const chapterPolicies: Record<NarrativeChapter,{camera:'cinematic'|'room'|'city'|'fountain'|'locked';audio:'history'|'private'|'city'|'festival'|'safety'|'shared'|'quiet';tools:readonly string[]}> = {
+  historicalPrologue:{camera:'cinematic',audio:'history',tools:['skip','pause']},
+  eliasMorning:{camera:'room',audio:'private',tools:['activate','setBlend','recordMemory']},
+  adrianMorning:{camera:'room',audio:'private',tools:['activate','setBlend','setAutonomy','recordMemory']},
+  camilleMorning:{camera:'room',audio:'private',tools:['activate','setBlend','recordMemory']},
+  cityExploration:{camera:'city',audio:'city',tools:['setBlend','careerChoice','recordMemory']},
+  fountainEncounter:{camera:'fountain',audio:'city',tools:['inspectPerspective','ask']},
+  perceptionSharing:{camera:'fountain',audio:'city',tools:['requestShare','disconnectShare']},
+  countdown:{camera:'cinematic',audio:'festival',tools:['setBlend','recordMemory']},
+  networkFailure:{camera:'locked',audio:'safety',tools:['recordMemory','requestReconnect']},
+  sharedReality:{camera:'locked',audio:'shared',tools:[]},
+  ending:{camera:'cinematic',audio:'quiet',tools:[]},
+  postExperience:{camera:'locked',audio:'quiet',tools:['archive','replay','resetMemory']},
+};
 export type Memory = { timestamp: number; owner: PersonalMode; kind: 'choice'|'snapshot'|'sharing'|'conversation'|'safety'; summary: string; reconstructed: boolean };
 export type Share = { from: PersonalMode; to: PersonalMode; duration: number; visual: boolean; audio: boolean; blend: number; expiresAt: number };
 export const memoryKey = 'linger.narrative-v2.memory';

@@ -17,6 +17,8 @@ import { addHolidayDecor } from './holiday-decor';
 import { copy, type Language } from './locale';
 import { createSplitView } from './split-view';
 import { createAssistantPortraits } from './assistant-portraits';
+import { addCareerSites } from './narrative/career-sites';
+import { addFountain } from './narrative/fountain';
 import { addSnowfall } from './snowfall';
 
 export type Experience = ReturnType<typeof createExperience>;
@@ -41,6 +43,7 @@ export function createExperience(
     countTime: number | null,
     titleTime: number | null,
   ) => void,
+  v2 = false,
 ) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(53, 1, 2.9, 940);
@@ -90,6 +93,8 @@ export function createExperience(
   scene.environment = daylight.texture;
   scene.environmentIntensity = .23;
   const world = buildWorld(scene, daylight.texture, () => { renderer.shadowMap.needsUpdate = true; });
+  const careerSites = v2 ? addCareerSites(scene,world.streetObstacles.clear,world.streetObstacles.circle) : null;
+  const fountain = v2 ? addFountain(scene,world.streetObstacles.clear,world.streetObstacles.circle) : null;
   const flight = addAirTraffic(scene);
   const harbor = addMarineTraffic(scene, daylight.texture);
   const cinema = createCinematicRenderer(renderer);
@@ -113,6 +118,10 @@ export function createExperience(
     const fit = Math.max(1,1.10/camera.aspect);
     camera.position.sub(holoTarget).multiplyScalar(T.MathUtils.lerp(1,fit,weight)).add(holoTarget);
   }
+  let narrativeReady = !v2;
+  let paused = false;
+  let fountainView = false;
+  let sharedView: { mode: Mode; blend: number } | null = null;
   const strengths: Record<PersonalMode,number> = { rainforest: 1, cyberpunk:1, french:1 };
   const routes: Record<PersonalMode,'idle'|'walking'|'paused'|'shore'> = { rainforest:'idle', cyberpunk:'idle', french:'idle' };
   const walkingSpeed = 1.48;
@@ -174,7 +183,7 @@ export function createExperience(
   };
   // Switch views within the shared scene and keep the blend value saved for each person.
   function setMode(next: Mode, showPlan = false, showNetwork = false) {
-    if (story.chapter !== 'explore' || (next === mode && next !== 'physical')) return false;
+    if (story.chapter !== 'explore' || fountainView || (next === mode && next !== 'physical')) return false;
     if (mode !== 'physical' && routes[mode] === 'paused') routes[mode] = 'walking';
     if (next !== 'physical') { world.loadPerception(next); lastPersonal = next; }
     walk = next === 'physical' ? 'idle' : routes[next];
@@ -217,7 +226,7 @@ export function createExperience(
     return raycaster.intersectObjects(world.people.map(p => p.hit), false)[0]?.object.userData.person as Mode | undefined;
   }
   function down(e: PointerEvent) {
-    if (story.chapter !== 'explore' || e.button !== 0) return;
+    if (story.chapter !== 'explore' || fountainView || e.button !== 0) return;
     drag = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, id: e.pointerId };
     renderer.domElement.setPointerCapture(e.pointerId);
   }
@@ -259,7 +268,7 @@ export function createExperience(
   function animate(now: number) {
     if (disposed) return;
     frame = requestAnimationFrame(animate);
-    if (document.hidden || suspended) return;
+    if (document.hidden || suspended || paused) return;
     const frameInterval = split ? 32 : story.chapter === 'intro' || story.chapter === 'finale' ? 94 : story.chapter === 'news' ? 45 : 0;
     if (now - renderedAt < frameInterval) return;
     renderedAt = now;
@@ -280,7 +289,7 @@ export function createExperience(
     const previous = story.chapter;
     const dt = Math.min(.15, realDt)*STORY_RATE;
     const settled = !transition && (!networkView || networkOpacity > .82);
-    const chapter = story.advance(dt, mode, settled, networkView, broadcast.done(story.phase), reduced, world.countdownReady());
+    const chapter = story.advance(dt, mode, settled, networkView, broadcast.done(story.phase), reduced, world.countdownReady() && narrativeReady);
     if (chapter !== previous) {
       if (chapter === 'news') {
         broadcast.begin();
@@ -356,20 +365,23 @@ export function createExperience(
     const powerLost = chapter === 'fault' || chapter === 'outage' || chapter === 'ascent' || chapter === 'harbor' || chapter === 'finale';
     const gridTime = Math.max(0, story.time - DISCONNECT);
     const load = story.climaxAt === null || powerLost ? 0 : networkLoad(story.festival-story.climaxAt);
-    const drop = Number(powerLost);
+    const drop = v2 && powerLost ? T.MathUtils.smoothstep(story.time,.15,3.25) : Number(powerLost);
     const towerPulse = countdown !== null && countdown > 0 && !reduced
       ? .8 + .2*Math.pow(.5+.5*Math.cos(story.phase*2*Math.PI/STORY_RATE),3) : 1;
     const networkTarget = Number(exploring && networkView || chapter === 'climax' && story.phase > NETWORK_BEAT && story.phase < COUNTDOWN_START+3.1);
     networkOpacity = T.MathUtils.lerp(networkOpacity, networkTarget, 1 - Math.exp(-dt * 2.7));
     networkLayer?.update(split || powerLost ? 0 : networkOpacity, story.festival, load, drop, reduced, camera);
     const personalInterrupt = chapter === 'climax' && story.phase < NETWORK_BEAT;
-    const signal = personalInterrupt ? lastPersonal : exploring ? mode : 'physical';
-    const cinematicTransition = exploring || personalInterrupt;
-    const amount = personalInterrupt && lastPersonal !== 'physical' ? strengths[lastPersonal] : strength;
+    const fadingPersonal = v2 && powerLost && story.time < 3.25 && lastPersonal !== 'physical';
+    const signal = personalInterrupt || fadingPersonal ? lastPersonal : exploring ? sharedView?.mode ?? mode : 'physical';
+    const cinematicTransition = exploring || personalInterrupt || fadingPersonal;
+    const amount = (personalInterrupt || fadingPersonal) && lastPersonal !== 'physical' ? strengths[lastPersonal] : sharedView?.blend ?? strength;
     const fade = reduced ? 1 : 1 - Math.exp(-realDt * (exploring && transition ? 4.6 : 18));
     if (split === 'faces') perception.update('physical', 0, 1);
     else perception.update(cinematicTransition ? signal : 'physical', amount * (1 - drop), fade);
-    world.update(perception, streetTime, signal, gridTime, drop*.34, towerPulse);
+    world.update(perception, streetTime, fountainView ? 'physical' : signal, gridTime, drop*.34, towerPulse);
+    fountain?.update(perception,streetTime);
+    careerSites?.update(perception,world.powerState().posters,streetTime);
     const introducing = chapter === 'introductions' ? Math.min(2, Math.floor(story.phase / CHARACTER_BEAT)) : -1;
     const subject = world.people[introducing];
     const heading = subject && streetPortraitHeading(subject.group.position, introducing);
@@ -476,6 +488,9 @@ export function createExperience(
       towerShot?.(overhead, reduced);
     } else if (chapter === 'harbor' || chapter === 'finale') {
       shot?.(chapter === 'finale' ? 1 : story.phase / HARBOR_TURN, reduced);
+    } else if (exploring && fountainView && fountain) {
+      camera.position.set(fountain.position.x+5.5,2.8,fountain.position.z+6.5);
+      camera.lookAt(fountain.position.x,1.25,fountain.position.z);
     } else if (exploring && transition) {
       const lead = world.people.find(person => person.person.id === mode);
       if (lead && routes[lead.person.id] === 'walking') {
@@ -574,6 +589,22 @@ export function createExperience(
   onReady();
   return {
     setMode,
+    setPaused(value:boolean) {paused=value;last=performance.now();broadcast.setPaused(value);},
+    setNarrativeReady(value:boolean) { narrativeReady = value; },
+    configureInitial(values: Record<PersonalMode,number>) { for(const id of PEOPLE) strengths[id.id] = T.MathUtils.clamp(values[id.id]/100,0,1); },
+    focusFountain(value:boolean) {
+      if(!fountain || story.chapter !== 'explore') return false;
+      fountainView=value; transition=null; controls.enabled=false;
+      if(value) { planView=networkView=false; networkOpacity=0; camera.fov=49; camera.updateProjectionMatrix(); }
+      if(!value) sharedView=null;
+      return true;
+    },
+    setSharedView(next:PersonalMode|null,blend:number) {
+      if(story.chapter!=='explore'||!fountainView)return false;
+      sharedView={mode:next??'physical',blend:T.MathUtils.clamp(blend,0,1)};
+      if(next)world.loadPerception(next);
+      return true;
+    },
     start(selected: Language) {
       language = selected;
       broadcast.setLanguage(selected);
@@ -604,7 +635,7 @@ export function createExperience(
     narrative: () => ({ split, sharedBlend, phase: story.phase, storyTime: story.time, chapter: story.chapter, mode: mode === 'physical' ? lastPersonal : mode, approachTime, countdown: broadcast.countdown() }),
     setMuted: broadcast.setMuted,
     setBlend(value: number) {
-      if (story.chapter !== 'explore' || mode === 'physical') return false;
+      if (story.chapter !== 'explore' || mode === 'physical' || fountainView) return false;
       strength = strengths[mode] = T.MathUtils.clamp(value, 0, 1);
       return true;
     },
@@ -612,6 +643,7 @@ export function createExperience(
     replay() {
       if (story.chapter !== 'finale') return false;
       story.reset();
+      narrativeReady=!v2; fountainView=false; sharedView=null;
       towerShot = undefined;
       shot = undefined;
       mode = lastPersonal = 'physical';
@@ -644,6 +676,7 @@ export function createExperience(
     // Read-only diagnostics used by the browser checks in development.
     snapshot: () => ({
       mode,
+      fountainView, fountainPosition:fountain?.position.toArray()??null, narrativeReady, sharedView,
       split,
       sharedBlend,
       introIndex,

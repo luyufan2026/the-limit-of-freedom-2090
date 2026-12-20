@@ -48,3 +48,7 @@ User-supplied maps of Paris and Mexico City informed the circular junction and t
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Rendered the four reflections in English and Mandarin using local inference. |
 | [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) MDX-Net model | Reduced vocals in the supplied “圣诞结” recording. |
 | [ONNX Runtime](https://onnxruntime.ai/) and [FFmpeg](https://ffmpeg.org/) | Ran the local audio models and edited or encoded the audio. The website uses the finished audio files. |
+
+## Narrative V2 branch
+
+New room, interface, fountain, ecology fixtures, signs and historical animatic geometry are original procedural prototypes. The V2 route uses an original synthesized ambient score from `source/src/soundscape.ts`; the earlier commercial tracks are only used in the classic experience and still require clearance. Optional browser speech synthesis is used as preview narration and closing dialogue, with no claim of human-recorded dialogue or generated voice files. Codex assisted with the new TypeScript modules and test implementation. The assistant simulation runs locally and does not connect to an LLM service.

@@ -3,7 +3,7 @@ import { MODES, type Mode } from './perception';
 import { readFireworkShow, LIFT_TIME } from './fireworks';
 import type { PerceptionMix } from './perception';
 import type { Language } from './locale';
-import { reflectionFile, reflections } from './firework-dialogue';
+import { reflectionFile, reflections, closingDialogue } from './firework-dialogue';
 export type Soundscape = ReturnType<typeof createSoundscape>;
 
 // Music cues use the same story events as the city entrance, countdown, and closing shots.
@@ -142,7 +142,9 @@ function renderBoom(context: AudioContext) {
 }
 
 /** Mixes the score, speech, ambience, and effects through one master sound control. */
-export function createSoundscape() {
+export function createSoundscape(v2 = false) {
+  const dialogue = v2 ? closingDialogue : reflections;
+  let paused = false;
   let context: AudioContext | undefined;
   let master: GainNode | undefined;
   let atmosphere: GainNode | undefined;
@@ -184,8 +186,32 @@ export function createSoundscape() {
     } catch { return null; }
   }
 
+  // Original procedural ambient score for V2; the existing published cues remain in the classic experience.
+  function originalScore(engine: AudioContext, cue: ScoreCue) {
+    const rate = 16000, duration = cue === 'finale' ? 104 : cue === 'opening' ? 70 : 36;
+    const buffer = engine.createBuffer(1, rate*duration, rate);
+    const samples=buffer.getChannelData(0);
+    const chords = [[110,164.81,220,277.18],[98,146.83,196,246.94],[82.41,123.47,164.81,220],[130.81,196,261.63,329.63]];
+    const measure = cue === 'countdown' ? 4 : 7;
+    for(let i=0;i<samples.length;i++) {
+      const time=i/rate, bar=Math.floor(time/measure), local=time%measure;
+      const notes=chords[bar%chords.length];
+      const envelope=Math.min(1,local/.8,(measure-local)/1.3)*Math.min(1,time/2,(duration-time)/2);
+      let value=0;
+      for(let n=0;n<notes.length;n++) {
+        const phase=2*Math.PI*notes[n]*time;
+        value+=(Math.sin(phase+Math.sin(time*.4+n)*.35)+.15*Math.sin(phase*2))* .035;
+      }
+      const pluck=local%1.75, note=notes[Math.floor(local/1.75)%4]*2;
+      value+=Math.sin(2*Math.PI*note*time)*Math.exp(-pluck*3)*Math.min(1,pluck/.035)*.042;
+      samples[i]=value*envelope;
+    }
+    return buffer;
+  }
+
   function preloadScore(cue: ScoreCue) {
     if (!context || loadingScores.has(cue) || scoreBuffers[cue]) return;
+    if(v2){scoreBuffers[cue]=originalScore(context,cue);syncScore();return;}
     loadingScores.add(cue);
     void loadClip(context, scoreTracks[cue].file).then(buffer => {
       loadingScores.delete(cue);
@@ -195,15 +221,16 @@ export function createSoundscape() {
   }
 
   function preloadReflections() {
+    if(v2)return; // V2 dialogue uses optional browser preview speech until final recordings exist.
     const engine = context, current = language;
     if (!engine || loadingReflections.has(current)) return;
-    const tracks = reflectionTracks.get(current) ?? reflections.map(() => undefined);
+    const tracks = reflectionTracks.get(current) ?? dialogue.map(() => undefined);
     if (tracks.every(Boolean)) return;
     reflectionTracks.set(current, tracks);
     loadingReflections.add(current);
-    void Promise.all(reflections.map(async (_, index) => {
+    void Promise.all(dialogue.map(async (_, index) => {
       if (tracks[index]) return;
-      const name = reflectionFile(current, index);
+      const name = v2 ? `v2-closing-${current === 'en' ? 'en' : 'zh'}-${index+1}` : reflectionFile(current, index);
       tracks[index] = await loadClip(engine, `${name}.mp3`) ?? await loadClip(engine, `${name}.m4a`);
     })).finally(() => loadingReflections.delete(current));
   }
@@ -308,7 +335,7 @@ export function createSoundscape() {
 
   function recoverOutput() {
     const engine = context;
-    if (!audible || document.hidden || !engine || engine.state === 'running' || engine.state === 'closed') return false;
+    if (paused || !audible || document.hidden || !engine || engine.state === 'running' || engine.state === 'closed') return false;
     void engine.resume().catch(() => {});
     return true;
   }
@@ -430,10 +457,11 @@ export function createSoundscape() {
 
   // Keep the first-person reflections close to the listener while the fireworks and score dip in level.
   function playReflections() {
-    if (activeReflection || nextReflection >= reflections.length || !master || !atmosphere ||
+    if(v2)return;
+    if (activeReflection || nextReflection >= dialogue.length || !master || !atmosphere ||
       context?.state !== 'running' || failureStart === null || !audible || document.hidden) return;
-    while (nextReflection < reflections.length) {
-      const cue = reflections[nextReflection];
+    while (nextReflection < dialogue.length) {
+      const cue = dialogue[nextReflection];
       const age = outageClock - cue.at / STORY_RATE;
       if (age < 0) return;
       const clip = reflectionTracks.get(language)?.[nextReflection];
@@ -605,6 +633,7 @@ export function createSoundscape() {
   document.addEventListener('webkitfullscreenchange', recoverOutput);
   return {
     change, beginFailure,
+    setPaused(value:boolean) {paused=value;if(context)void (value?context.suspend():context.resume()).catch(()=>{});},
     setLanguage(next: Language) {
       language = next;
       preloadReflections();

@@ -7,21 +7,25 @@ import type { Mode } from './perception';
 import { NETWORK_BEAT, type Chapter } from './story';
 import { assistants, assistantNames, createAssistantVoice } from './private-assistant';
 import { copy, type Language } from './locale';
-import { reflectionAt } from './firework-dialogue';
+import { reflectionAt, closingLineAt } from './firework-dialogue';
 import { SPLIT_ORDER } from './split-view';
 import './style.css';
+import { Prelude, newNarrative } from './narrative/prelude';
+import { SafetyChoices } from './narrative/safety';
+import { CityPanel } from './narrative/city-panel';
+import type { Narrative } from './narrative/state';
 
 const initialDrama = { split: null as 'faces' | 'harbor' | null, phase: 0, storyTime: 0, mode: 'rainforest' as Mode, countdown: null as number | null };
 
 /** Connects the page controls and localized text to the scene and sound engines. */
-function App() {
+function App({ narrative, initialLanguage, onReplay }: { narrative?: Narrative; initialLanguage?: Language; onReplay?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const experience = useRef<HTMLElement>(null);
   const engine = useRef<Experience | null>(null);
   const sound = useRef<Soundscape | null>(null);
   const voice = useRef<ReturnType<typeof createAssistantVoice> | null>(null);
   const languageRef = useRef<Language>('en');
-  const [language, setLanguage] = useState<Language>('en');
+  const [language, setLanguage] = useState<Language>(initialLanguage ?? 'en');
   const t = copy[language];
   const [approach, setApproach] = useState(false);
   const [dramatic, setDramatic] = useState(initialDrama);
@@ -43,6 +47,8 @@ function App() {
   const [ready, setReady] = useState(false);
   const [audioActive, setAudioActive] = useState(false);
   const [error, setError] = useState('');
+  const [paused,setPaused]=useState(false);
+  const [,refreshNarrative]=useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenUnavailable, setFullscreenUnavailable] = useState(false);
 
@@ -69,6 +75,13 @@ function App() {
     voice.current?.stop();
     setDramatic(initialDrama);
     setChapter(next);
+    if(narrative) {
+      if(next==='climax' && narrative.chapter==='countdown') engine.current?.setNarrativeReady(true);
+      if(next==='fault') narrative.advance('networkFailure');
+      if(next==='outage') narrative.advance('sharedReality');
+      if(next==='ascent') narrative.advance('ending');
+      if(next==='finale') narrative.advance('postExperience');
+    }
     // Raise the opening score again when the film returns from the broadcast to the streets.
     if (next === 'news') sound.current?.setOpeningLevel(.22);
     if (next === 'returning') sound.current?.setOpeningLevel(.64);
@@ -83,7 +96,7 @@ function App() {
       if (next === 'fault') sound.current?.beginFailure();
       else sound.current?.replay(false);
     }
-  }, []);
+  }, [narrative]);
 
   useEffect(() => {
     if (chapter !== 'news') return;
@@ -135,13 +148,14 @@ function App() {
   }, [approach, privateReady, language, chapter, mode]);
 
   useEffect(() => {
-    sound.current = createSoundscape();
+    sound.current = createSoundscape(Boolean(narrative));
     voice.current = createAssistantVoice();
     const hideVoice = () => { if (document.hidden) voice.current?.stop(); };
     document.addEventListener('visibilitychange',hideVoice);
     try {
       engine.current = createExperience(host.current!, setHover, select, () => setReady(true), setError,
-        chapterChanged, (...args) => sound.current?.updateStory(...args));
+        chapterChanged, (...args) => sound.current?.updateStory(...args), Boolean(narrative));
+      if(narrative)engine.current.configureInitial(narrative.configurations);
       labels.current.forEach((button, id) => engine.current?.bindLabel(id, button));
       if (import.meta.env.DEV) {
         Object.assign(window, { __experience: {
@@ -160,7 +174,7 @@ function App() {
       voice.current?.stop();
       document.removeEventListener('visibilitychange',hideVoice);
     };
-  }, [select, chapterChanged]);
+  }, [select, chapterChanged, narrative]);
 
   useEffect(() => {
     function syncFullscreen() {
@@ -230,6 +244,7 @@ function App() {
   function changeBlend(value: number) {
     if (!engine.current?.setBlend(value / 100)) return;
     setBlend(value);
+    if(narrative && mode!=='physical') narrative.configure(mode,value);
     if (value === 0) voice.current?.stop();
     sound.current?.change(mode, !mutedRef.current && audioStarted.current, value / 100);
   }
@@ -247,24 +262,38 @@ function App() {
     sound.current?.beginOpening();
   }
   function replay() {
+    if(narrative && onReplay){ narrative.resetStory(); onReplay(); return; }
     if (engine.current?.replay()) setAudioActive(false);
   }
 
+  const inFountain = narrative?.chapter==='fountainEncounter'||narrative?.chapter==='perceptionSharing';
   const person = PEOPLE.find(person => person.id === mode);
   const assistant = mode === 'physical' ? null : assistants[language][mode];
   const assistantName = mode === 'physical' ? '' : assistantNames[mode];
   const personalFault = chapter === 'climax' && dramatic.phase < NETWORK_BEAT && dramatic.mode !== 'physical';
   const allPerspectivesViewed = visited.length === PEOPLE.length;
   const nextIsNetwork = allPerspectivesViewed && !networkVisited;
-  const reflection = dramatic.split === 'harbor' ? reflectionAt(dramatic.storyTime, language) : undefined;
+  const reflection = dramatic.split === 'harbor' ? (narrative?closingLineAt:reflectionAt)(dramatic.storyTime, language) : undefined;
 
-  return <main ref={experience} className="experience" aria-label={t.title} data-chapter={chapter}>
+  const spoken = useRef('');
+  useEffect(()=>{
+    if(!narrative||!reflection||!audioActive||paused||typeof speechSynthesis==='undefined')return;
+    if(spoken.current===reflection.text)return;
+    spoken.current=reflection.text;
+    const utterance=new SpeechSynthesisUtterance(reflection.text);
+    utterance.lang=language==='en'?'en-US':'zh-TW';
+    utterance.rate=.9;
+    speechSynthesis.speak(utterance);
+    return ()=>speechSynthesis.cancel();
+  },[Boolean(narrative),reflection?.text,audioActive,paused,language]);
+  return <main ref={experience} className="experience" aria-label={t.title} data-chapter={chapter} data-narrative={narrative?.chapter}>
     <div className="viewport" ref={host} />
     {chapter === 'intro' && ready && !error && <section className="entry" aria-label="Language · 語言">
       <h1>{t.title}</h1>
       <div className="language-select">
+        {initialLanguage ? <button className="story-button" onClick={()=>start(initialLanguage)}>{initialLanguage==='en'?'Enter the city':'進入城市'}</button> : <>
         <button className="story-button" lang="zh-Hant" onClick={() => start('zh-Hant')}>繁體中文</button>
-        <button className="story-button" lang="en" onClick={() => start('en')}>English</button>
+        <button className="story-button" lang="en" onClick={() => start('en')}>English</button></>}
       </div>
     </section>}
     {chapter === 'news' && <section className="news-closeup" aria-label={t.live}>
@@ -286,7 +315,7 @@ function App() {
         {reflection?.speaker === id && <p className="reflection-caption" data-speaker={id}>{reflection.text}</p>}
       </div>)}
     </div>}
-    {chapter === 'explore' && <>
+    {chapter === 'explore' && !inFountain && <>
     <div className="world-labels" aria-label={t.people}>
       {PEOPLE.map(person => <button
         key={person.id}
@@ -351,6 +380,7 @@ function App() {
     </button>
     </>}
     <div className="view-controls">
+      {narrative&&chapter!=='intro'&&chapter!=='finale'&&<button className="corner" aria-label={paused?'Resume story':'Pause story'} onClick={()=>{const next=!paused;setPaused(next);engine.current?.setPaused(next);sound.current?.setPaused(next);if(next)voice.current?.stop();}}>{paused?'▶':'Ⅱ'}</button>}
       <button className="corner sound" onClick={toggleSound} aria-label={t.sound} aria-keyshortcuts="M" title={t.sound+" (M)"} aria-pressed={audioActive} disabled={!ready || !!error}>
         <span className={`glyph glyph-sound ${audioActive ? '' : 'muted'}`} aria-hidden="true" />
       </button>
@@ -359,14 +389,20 @@ function App() {
         disabled={!ready || !!error}>
         <span className="glyph glyph-fullscreen" aria-hidden="true">{fullscreen ? '↙' : ''}</span>
       </button>}
-      {chapter === 'explore' && <button className="corner network-control" onClick={() => select('physical', false, !networkView)}
+      {chapter === 'explore' && !inFountain && <button className="corner network-control" onClick={() => select('physical', false, !networkView)}
         aria-label={t.network} aria-pressed={networkView} data-next={nextIsNetwork && !networkView} disabled={!ready || !!error}>
         <span className="network-icon" aria-hidden="true">⌘</span><span>{t.network}</span>
       </button>}
-      {chapter === 'explore' && <button className="corner plan" onClick={() => select('physical', !planView)} aria-label={t.plan} title={t.plan} aria-pressed={planView} disabled={!ready || !!error}>
+      {chapter === 'explore' && !inFountain && <button className="corner plan" onClick={() => select('physical', !planView)} aria-label={t.plan} title={t.plan} aria-pressed={planView} disabled={!ready || !!error}>
         <span className="glyph glyph-plan" aria-hidden="true" />
       </button>}
     </div>
+    {narrative && (chapter==='fault'||chapter==='outage') && dramatic.storyTime<7.5 && <SafetyChoices narrative={narrative} language={language}/>}
+    {narrative && (chapter==='explore'||chapter==='finale') && <CityPanel narrative={narrative} language={language} mode={mode} visited={visited} finale={chapter==='finale'}
+      applyBlend={changeBlend} focus={()=>engine.current?.focusFountain(true)??false}
+      view={(next,value)=>engine.current?.setSharedView(next,value/100)}
+      listen={(next,value)=>sound.current?.change(next,!mutedRef.current&&audioStarted.current,value/100)}
+      onStage={()=>refreshNarrative(v=>v+1)} finish={()=>{engine.current?.focusFountain(false);engine.current?.setNarrativeReady(true);select('physical',false,true);}} />}
     {fullscreenUnavailable && <div className="fullscreen-notice" role="status">
       <span>{t.unavailable}</span>
       <button type="button" onClick={() => setFullscreenUnavailable(false)} aria-label={t.dismiss}>×</button>
@@ -379,4 +415,10 @@ function App() {
     {error && <div className="error-panel" role="alert"><p>{language === 'en' ? error : t.error}</p><button onClick={() => location.reload()}>{t.reload}</button></div>}
   </main>;
 }
-createRoot(document.getElementById('root')!).render(<App />);
+function NarrativeApp() {
+  const [narrative] = useState(newNarrative);
+  const [language,setLanguage] = useState<Language|null>(null);
+  if(new URLSearchParams(location.search).get('classic')==='1')return <App/>;
+  return language ? <App narrative={narrative} initialLanguage={language} onReplay={()=>setLanguage(null)}/> : <Prelude narrative={narrative} onComplete={setLanguage}/>;
+}
+createRoot(document.getElementById('root')!).render(<NarrativeApp />);

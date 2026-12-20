@@ -299,6 +299,7 @@ export function createBroadcast(scene: T.Scene, summit: T.Vector3, renderer: T.W
       drawRibbon(count);
       if (live) renderPortrait(time);
     },
+    setPaused(value:boolean) {if(value)narration.pause();else if(closeup&&!narration.ended)void narration.play().catch(()=>{});},
     setMuted(value: boolean) { muted = value; narration.muted = value; },
     countdown: () => seconds,
     orbitRingVisible: () => root.visible && planet.visible,

@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4174",
     "test": "node tests/experience.mjs",
-    "test:core": "node tests/core.mjs"
+    "test:core": "node tests/core.mjs",
+    "test:narrative": "node tests/narrative.mjs",
+    "test:narrative:browser": "node tests/narrative-browser.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
