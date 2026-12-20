@@ -54,7 +54,7 @@ FULL_CITY=1 npm run test:narrative:browser
 FULL_CITY=1 FULL_ENDING=1 npm run test:narrative:browser
 ```
 
-The deterministic and build checks passed; the real Chrome checks passed the prologue skip, all three mornings, city handover, career choices, fountain, consent refusal/acceptance, sharing exit, same city UUID and countdown gate. The complete ending test is an additional long-running check. The room renderer is disposed before the original city mounts; the new fountain and site effects use one city canvas. Hardware GPU profiling remains to be done.
+The deterministic and build checks passed; the real Chrome checks passed the prologue skip, all three mornings, city handover, career choices, fountain, consent refusal/acceptance, sharing exit, same city UUID and countdown gate. The complete English V2 browser walkthrough also passed the countdown, local safety fallback, both stacked split views, title, archives and replay memory retention. The room renderer is disposed before the original city mounts; the new fountain and site effects use one city canvas. Hardware GPU profiling remains to be done.
 
 ### Remaining production work
 
