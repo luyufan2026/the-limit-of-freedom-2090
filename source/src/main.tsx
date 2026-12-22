@@ -140,18 +140,18 @@ function App({ narrative }: { narrative?: Narrative }) {
   }, [chapter]);
 
   useEffect(() => {
-    if (privateReady && chapter === 'explore' && mode !== 'physical') voice.current?.play(language,mode,'prompt');
+    if (privateReady && !narrative?.share && narrative?.chapter !== 'fountainEncounter' && chapter === 'explore' && mode !== 'physical') voice.current?.play(language,mode,'prompt');
   }, [mode, privateReady, language, chapter]);
 
   useEffect(() => {
-    if (!privateReady || chapter !== 'explore' || mode === 'physical' || !approach) return;
+    if (paused || !privateReady || chapter !== 'explore' || mode === 'physical' || !approach) return;
     const timer = window.setTimeout(() => voice.current?.play(language,mode,'walk'),4000);
     return () => window.clearTimeout(timer);
-  }, [approach, privateReady, language, chapter, mode]);
+  }, [approach, privateReady, language, chapter, mode, paused]);
 
   useEffect(() => {
     sound.current = createSoundscape(Boolean(narrative));
-    voice.current = createAssistantVoice();
+    voice.current = createAssistantVoice(Boolean(narrative));
     const hideVoice = () => { if (document.hidden) voice.current?.stop(); };
     document.addEventListener('visibilitychange',hideVoice);
     try {
@@ -257,6 +257,8 @@ function App({ narrative }: { narrative?: Narrative }) {
   }, []);
 
   const cueLine = useCallback((index: number) => {
+    voice.current?.stop();
+    if (index === 7) sound.current?.setOpeningLevel(.18);
     sound.current?.speakPreview(index);
     return () => sound.current?.stopPreviewLine();
   }, []);
@@ -271,6 +273,8 @@ function App({ narrative }: { narrative?: Narrative }) {
     setAudioActive(!mutedRef.current);
     sound.current?.setLanguage(next);
     sound.current?.change('physical', !mutedRef.current, 0);
+    sound.current?.beginOpening();
+    sound.current?.setOpeningLevel(.42);
     engine.current?.preparePreview();
     setInPrelude(true);
   }
@@ -427,7 +431,7 @@ function App({ narrative }: { narrative?: Narrative }) {
       </button>}
     </div>
     {narrative && (chapter==='fault'||chapter==='outage') && dramatic.storyTime<7.5 && <SafetyChoices narrative={narrative} language={language}/>}
-    {narrative && (chapter==='explore'||chapter==='finale') && <CityPanel cueLine={cueLine} narrative={narrative} language={language} mode={mode} visited={visited} finale={chapter==='finale'}
+    {narrative && (chapter==='explore'||chapter==='finale') && <CityPanel paused={paused} cueLine={cueLine} narrative={narrative} language={language} mode={mode} visited={visited} finale={chapter==='finale'}
       applyBlend={changeBlend} focus={()=>engine.current?.focusFountain(true)??false}
       view={(next,value)=>engine.current?.setSharedView(next,value/100)}
       listen={(next,value)=>sound.current?.change(next,!mutedRef.current&&audioStarted.current,value/100)}

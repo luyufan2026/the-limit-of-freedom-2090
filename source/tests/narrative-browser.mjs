@@ -26,6 +26,7 @@ try{
   await page.getByText('The Birth of Perception Technology').waitFor();
   await page.waitForFunction(()=>window.__experience.audio().lineIndex===0);
   assert.equal((await snapshot()).cityUUID,city);
+  assert.equal(await page.evaluate(()=>window.__experience.audio().score.file),'harbor-instrumental.mp3');
   await page.getByRole('button',{name:'Skip prologue'}).click();
   await page.waitForFunction(()=>window.__experience.snapshot().leadModels.length===3);
   await page.waitForFunction(()=>window.__experience.snapshot().previewIndex===7);
@@ -70,7 +71,8 @@ try{
     await page.waitForFunction(()=>window.__experience.audio().lineIndex===10);
     const camera=await page.evaluate(()=>window.__experience.snapshot());
     assert.equal(camera.fountainView,true);
-    for(let i=0;i<3;i++)await page.getByRole('button',{name:'Continue →'}).click();
+    // The speakers take turns without requiring a click after each line.
+    await page.waitForFunction(()=>window.__experience.audio().lineIndex===13);
     await page.getByRole('button',{name:'What are you seeing?'}).click();
     await page.getByRole('button',{name:'Request sharing'}).click();
     await page.getByRole('button',{name:'Decline',exact:true}).click();
@@ -87,10 +89,12 @@ try{
     if(process.env.FULL_ENDING==='1'){
       await page.waitForFunction(()=>window.__experience.snapshot().chapter==='climax',null,{timeout:180000});
       assert.equal(await page.locator('main').getAttribute('data-narrative'),'countdown');
+      await page.waitForFunction(()=>window.__experience.audio().score.file==='countdown-photograph.mp3' && window.__experience.audio().score.playing,null,{timeout:90000});
       await page.waitForFunction(()=>window.__experience.snapshot().chapter==='fault',null,{timeout:150000});
       await page.locator('.v2-safety').waitFor();
       await page.getByRole('button',{name:'Restore physical reality'}).click();
       await page.waitForFunction(()=>window.__experience.snapshot().split==='faces',null,{timeout:90000});
+      await page.waitForFunction(()=>window.__experience.audio().score.file==='finale-some-other-place.mp3' && window.__experience.audio().score.playing);
       await page.evaluate(()=>window.setRate(1));
       await page.waitForFunction(()=>window.__experience.snapshot().split==='harbor',null,{timeout:90000});
       await page.waitForFunction(()=>window.__experience.audio().reflectionCues===3,null,{timeout:90000});

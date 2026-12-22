@@ -40,9 +40,9 @@ export function reflectionAt(time: number, language: Language) {
 
 // V2 reprises the fountain dialogue. Timings leave a quiet hold before the tower ascent.
 export const closingDialogue: readonly Reflection[] = [
-  { at: 34.2, speaker: 'french', duration: { en: 2.2, 'zh-Hant': 2.2 }, en: "Isn't it beautiful?", 'zh-Hant': '它真美，不是嗎？' },
+  { at: 34.2, speaker: 'french', duration: { en: 2.2, 'zh-Hant': 2.2 }, en: "Isn't it beautiful?", 'zh-Hant': '你看，真美啊。' },
   { at: 37.1, speaker: 'rainforest', duration: { en: 1.1, 'zh-Hant': 1.1 }, en: 'Yes.', 'zh-Hant': '是啊。' },
-  { at: 40.1, speaker: 'cyberpunk', duration: { en: 1.1, 'zh-Hant': 1.1 }, en: 'Yes.', 'zh-Hant': '是的。' },
+  { at: 40.1, speaker: 'cyberpunk', duration: { en: 1.1, 'zh-Hant': 1.1 }, en: 'Yes.', 'zh-Hant': '真美。' },
 ];
 export function closingLineAt(time: number, language: Language) {
   const line = closingDialogue.find(cue => time >= cue.at && time < cue.at + (cue.duration[language]+.28)*STORY_RATE);

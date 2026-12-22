@@ -186,32 +186,8 @@ export function createSoundscape(v2 = false) {
     } catch { return null; }
   }
 
-  // Original procedural ambient score for V2; the existing published cues remain in the classic experience.
-  function originalScore(engine: AudioContext, cue: ScoreCue) {
-    const rate = 16000, duration = cue === 'finale' ? 104 : cue === 'opening' ? 70 : 36;
-    const buffer = engine.createBuffer(1, rate*duration, rate);
-    const samples=buffer.getChannelData(0);
-    const chords = [[110,164.81,220,277.18],[98,146.83,196,246.94],[82.41,123.47,164.81,220],[130.81,196,261.63,329.63]];
-    const measure = cue === 'countdown' ? 4 : 7;
-    for(let i=0;i<samples.length;i++) {
-      const time=i/rate, bar=Math.floor(time/measure), local=time%measure;
-      const notes=chords[bar%chords.length];
-      const envelope=Math.min(1,local/.8,(measure-local)/1.3)*Math.min(1,time/2,(duration-time)/2);
-      let value=0;
-      for(let n=0;n<notes.length;n++) {
-        const phase=2*Math.PI*notes[n]*time;
-        value+=(Math.sin(phase+Math.sin(time*.4+n)*.35)+.15*Math.sin(phase*2))* .035;
-      }
-      const pluck=local%1.75, note=notes[Math.floor(local/1.75)%4]*2;
-      value+=Math.sin(2*Math.PI*note*time)*Math.exp(-pluck*3)*Math.min(1,pluck/.035)*.042;
-      samples[i]=value*envelope;
-    }
-    return buffer;
-  }
-
   function preloadScore(cue: ScoreCue) {
     if (!context || loadingScores.has(cue) || scoreBuffers[cue]) return;
-    if(v2){scoreBuffers[cue]=originalScore(context,cue);syncScore();return;}
     loadingScores.add(cue);
     void loadClip(context, scoreTracks[cue].file).then(buffer => {
       loadingScores.delete(cue);
@@ -228,6 +204,7 @@ export function createSoundscape(v2 = false) {
   const previewPath = (index: number) => `visual-q/${language === 'en' ? 'en' : 'zh'}-${index}.mp3`;
   function stopPreviewLine() {
     lineRequest++;
+    if (previewLine && scoreDuck) adjust(scoreDuck.gain, 1, .26);
     previewLine?.stop();
     previewLine = undefined;
     lineIndex = null;
@@ -240,10 +217,12 @@ export function createSoundscape(v2 = false) {
     void loadClip(context, previewPath(index)).then(clip => {
       if (request !== lineRequest || !clip || !audible) return;
       lineIndex = index;
+      if (scoreDuck) adjust(scoreDuck.gain, .38, .08);
       previewLine = playVoice(clip, output, {
         offset: 0, duration: clip.duration, rate: 1, volume: 1.08, side: 0,
       }, () => {
         if (request !== lineRequest) return;
+        if (scoreDuck) adjust(scoreDuck.gain, 1, .34);
         lineIndex = null;
         previewLine = undefined;
       });
@@ -704,7 +683,7 @@ export function createSoundscape(v2 = false) {
     snapshot: () => ({
       mode, audible, strength, lineIndex, state: context?.state, beds: [...beds.keys()],
       gains: Object.fromEntries([...beds].map(([id, bed]) => [id, bed.gain.value])),
-      score: { cue: scoreCue, playing: !!scoreSource, level: scoreGain?.gain.value ?? 0, duck: scoreDuck?.gain.value ?? 1, loop: scoreSource?.loop ?? false },
+      score: { file: scoreCue ? scoreTracks[scoreCue].file : null, cue: scoreCue, playing: !!scoreSource, level: scoreGain?.gain.value ?? 0, duck: scoreDuck?.gain.value ?? 1, loop: scoreSource?.loop ?? false },
       fireworkCutoff: fireworksBus?.lowpass.frequency.value, master: master?.gain.value, recordedCues: voiceCount, dialogueCues: dialogueCount, reflectionCues: reflectionCount, fireworkDuck: fireworksBus?.duck.gain.value ?? 1, fireworkCues, failure: failureStart !== null, distance, crowdGain: failureSound?.gain.gain.value ?? 0,
     }),
     dispose: () => {

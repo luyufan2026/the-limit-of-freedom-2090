@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { shotSeconds } from './narrative/characters';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { addAtmosphere } from './atmosphere';
 import { addAirTraffic, makeDaylightEnvironment } from './aerial';
@@ -152,6 +153,7 @@ export function createExperience(
         const end = new T.Vector3(x + (y > 40 ? -12 : .35),y*.97,z - (y>40 ? 14 : .65));
         previewShot = createCameraShot(camera,[end],new T.Vector3(tx,ty,tz),field-2);
         if (index === 3) prepareNetwork();
+        if (index === 4) world.loadPerception("french");
         if (index === 5) PEOPLE.forEach(person=>world.loadPerception(person.id));
       }
     }
@@ -308,7 +310,7 @@ export function createExperience(
     if (disposed) return;
     frame = requestAnimationFrame(animate);
     if (document.hidden || suspended || paused) return;
-    const frameInterval = split ? 32 : preview ? 32 : story.chapter === 'intro' || story.chapter === 'finale' ? 94 : story.chapter === 'news' ? 45 : 0;
+    const frameInterval = split ? 32 : preview && preview.index < 3 ? 100 : preview ? 32 : story.chapter === 'intro' || story.chapter === 'finale' ? 94 : story.chapter === 'news' ? 45 : 0;
     if (now - renderedAt < frameInterval) return;
     renderedAt = now;
     const realDt = Math.max(0, (now - last) / 1000);
@@ -390,7 +392,7 @@ export function createExperience(
       }
       onChapter(chapter);
     }
-    if (preview) preview.progress = Math.min(1, preview.progress + realDt / 10.5);
+    if (preview) preview.progress = Math.min(1, preview.progress + realDt / (shotSeconds[preview.index] ?? 10.5));
     const previewActor = preview ? preview.index - historyShots.length : -1;
     const exploring = chapter === 'explore';
     const inFestival = story.festival > 0;
@@ -420,8 +422,14 @@ export function createExperience(
     const fade = reduced ? 1 : 1 - Math.exp(-realDt * (exploring && transition ? 4.6 : 18));
     if (preview) {
       const diverging = preview.index === 5;
-      const lead = world.people[diverging ? Math.min(2, Math.floor(preview.progress*3)) : previewActor];
-      perception.update(lead?.person.id ?? 'physical', diverging ? 1 : preview.blend, blend);
+      // The same winter street passes from her warm memory to the snow outside.
+      if (diverging) {
+        const warmth = 1 - T.MathUtils.smootherstep(preview.progress, .23, .76);
+        perception.update('french', warmth, blend);
+      } else {
+        const lead = world.people[previewActor];
+        perception.update(lead?.person.id ?? 'physical', preview.blend, blend);
+      }
     } else if (split === 'faces') perception.update('physical', 0, 1);
     else perception.update(cinematicTransition ? signal : 'physical', amount * (1 - drop), fade);
     world.update(perception, streetTime, fountainView ? 'physical' : signal, gridTime, drop*.34, towerPulse);

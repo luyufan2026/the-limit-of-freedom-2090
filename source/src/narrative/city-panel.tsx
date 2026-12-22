@@ -7,12 +7,12 @@ import type { Narrative } from './state';
 type Archive = 'world'|'characters'|'memory'|'technical';
 const archiveNames = { world:bilingual('World Archive','世界檔案'), characters:bilingual('Character Archive','人物檔案'), memory:bilingual('Agent Memory','智能體記憶'), technical:bilingual('Technical Demo','技術展示') };
 const dialogue = [
-  ['Camille',bilingual("Isn’t it beautiful?",'它真美，不是嗎？')],
-  ['Elias',bilingual("Yes. I haven’t seen anything like this for a long time.",'是啊，我已經很久沒見過這樣的景色了。')],
-  ['Adrian',bilingual('Is this part of the new update?','這是新版本的一部分嗎？')],
-  ['Camille',bilingual('What update?','什麼新版本？')],
+  ['Camille',bilingual("Isn’t it beautiful?",'你看，真美啊。')],
+  ['Elias',bilingual("Yes. I haven’t seen anything like this for a long time.",'是啊。好久沒見過這樣的景色了。')],
+  ['Adrian',bilingual('Is this part of the new update?','這是剛更新的效果嗎？')],
+  ['Camille',bilingual('What update?','什麼更新？')],
 ] as const;
-export function CityPanel({cueLine,narrative,language,mode,visited,finale,applyBlend,focus,view,listen,finish,onStage}:{cueLine:(index:number)=>()=>void;narrative:Narrative;language:Language;mode:Mode;visited:Mode[];finale:boolean;applyBlend:(v:number)=>void;focus:()=>boolean;view:(mode:PersonalMode|null,blend:number)=>void;listen:(mode:Mode,blend:number)=>void;finish:()=>void;onStage:()=>void}) {
+export function CityPanel({paused,cueLine,narrative,language,mode,visited,finale,applyBlend,focus,view,listen,finish,onStage}: {paused:boolean;cueLine:(index:number)=>()=>void;narrative:Narrative;language:Language;mode:Mode;visited:Mode[];finale:boolean;applyBlend:(v:number)=>void;focus:()=>boolean;view:(mode:PersonalMode|null,blend:number)=>void;listen:(mode:Mode,blend:number)=>void;finish:()=>void;onStage:()=>void}) {
   const [archive,setArchive]=useState<Archive|null>(null);
   const [step,setStep]=useState(0);
   const [revision,refresh]=useState(0);
@@ -31,6 +31,22 @@ export function CityPanel({cueLine,narrative,language,mode,visited,finale,applyB
   useEffect(() => {
     if (stage === 'fountainEncounter') return cueLine(10 + step);
   }, [cueLine, stage, step]);
+  // Let the four lines play as a conversation. Never advance into consent.
+  // The Continue button still lets the viewer cut to the next speaker.
+  useEffect(() => {
+    if (stage !== 'fountainEncounter' || paused || step >= 3) return;
+    const hold = [3.25, 5.5, 3.65][step];
+    let elapsed = 0;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      elapsed += .1;
+      if (elapsed >= hold) {
+        window.clearInterval(timer);
+        setStep(step + 1);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [stage, paused, step]);
   const restore=()=>{view(owner,narrative.configurations[owner]);listen(owner,narrative.configurations[owner]);};
   useEffect(()=>{
     if(stage!=='perceptionSharing')return;
@@ -83,7 +99,7 @@ export function CityPanel({cueLine,narrative,language,mode,visited,finale,applyB
       <small>02 / {person.name} · {person.employer}</small><h2>{person.agent}</h2><p>{t(person.career)}</p><div className="v2-actions"><button onClick={()=>chooseCareer(true)}>{tr('Accept','接受')}</button><button onClick={()=>chooseCareer(false)}>{tr('Keep physical reality','保留物理現實')}</button></div>
     </section>}
     {!archive&&choosing&&narrative.career.length===3&&visited.length===3&&<section className="v2-panel v2-career"><h2>{tr('The same city','同一座城市')}</h2><button onClick={startEncounter}>{tr('Go to the fountain','前往噴泉')} →</button>{status==='unavailable'&&<p>{tr('Fountain unavailable in this scene.','目前場景無法使用噴泉。')}</p>}</section>}
-    {(encounter||sharing)&&<section className="v2-panel" aria-label={tr('Fountain encounter','噴泉相遇')}>
+    {(encounter||sharing)&&<section className={encounter ? "v2-panel q-encounter" : "v2-panel"} aria-label={tr('Fountain encounter','噴泉相遇')}>
       <small>03 / {tr('What Are You Seeing?','你看見的是什麼？')}</small>
       {encounter?<><h2>{dialogue[step][0]}</h2><p>{t(dialogue[step][1])}</p><div className="v2-actions">{leads.map(id=><button key={id} onClick={()=>{setOwner(id);view(id,narrative.configurations[id]);listen(id,narrative.configurations[id]);}}>{profiles[id].name.split(' ')[0]}</button>)}<button onClick={()=>{view(null,0);listen('physical',0);}}>{tr('Physical','物理現實')}</button></div><button onClick={advanceDialogue}>{step===3?tr('What are you seeing?','你看到了什麼？'):tr('Continue','繼續')} →</button></>:<>
         <h2>{tr('Perception sharing','感知共享')}</h2><p>{tr('Both people must consent. Your physical position stays the same.','雙方必須授權。物理位置保持不變。')}</p>

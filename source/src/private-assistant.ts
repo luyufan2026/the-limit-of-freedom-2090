@@ -35,7 +35,7 @@ export const assistants: Record<Language, Record<PersonalMode, Conversation>> = 
 export type VoiceCue = 'prompt' | 'walk' | 'choice-0' | 'choice-1' | 'fault';
 
 // An optional self-hosted recording is fetched only when its cue is used.
-export function createAssistantVoice() {
+export function createAssistantVoice(preview = false) {
   const player = new Audio();
   let token = 0;
   let muted = false;
@@ -57,7 +57,12 @@ export function createAssistantVoice() {
       // Ignore an asynchronous result if the viewer has already changed perspective or muted sound.
       const current = token;
       void tracks.then(manifest => {
-        const path = manifest[language]?.[mode]?.[cue];
+        // Keep the new Mandarin street dialogue out of the published classic cut.
+        const bank = { rainforest: 0, cyberpunk: 5, french: 10 }[mode];
+        const take = { prompt: 0, walk: 1, 'choice-0': 2, 'choice-1': 3, fault: 4 }[cue];
+        const path = preview && language === 'zh-Hant'
+          ? '../audio/visual-q/street-' + (bank + take) + '.mp3'
+          : manifest[language]?.[mode]?.[cue];
         if (!path || muted || token !== current || document.hidden) return;
         player.src = new URL(path, new URL(import.meta.env.BASE_URL + 'media/', location.href)).href;
         void player.play().then(() => {
