@@ -3,7 +3,7 @@ import { MODES, type Mode } from './perception';
 import { readFireworkShow, LIFT_TIME } from './fireworks';
 import type { PerceptionMix } from './perception';
 import type { Language } from './locale';
-import { reflectionFile, reflections, closingDialogue } from './firework-dialogue';
+import { reflectionFile, reflections } from './firework-dialogue';
 export type Soundscape = ReturnType<typeof createSoundscape>;
 
 // Music cues use the same story events as the city entrance, countdown, and closing shots.
@@ -143,7 +143,6 @@ function renderBoom(context: AudioContext) {
 
 /** Mixes the score, speech, ambience, and effects through one master sound control. */
 export function createSoundscape(v2 = false) {
-  const dialogue = v2 ? closingDialogue : reflections;
   let paused = false;
   let context: AudioContext | undefined;
   let master: GainNode | undefined;
@@ -232,16 +231,12 @@ export function createSoundscape(v2 = false) {
   function preloadReflections() {
     const engine = context, current = language;
     if (!engine || loadingReflections.has(current)) return;
-    const tracks = reflectionTracks.get(current) ?? dialogue.map(() => undefined);
+    const tracks = reflectionTracks.get(current) ?? reflections.map(() => undefined);
     if (tracks.every(Boolean)) return;
     reflectionTracks.set(current, tracks);
     loadingReflections.add(current);
-    void Promise.all(dialogue.map(async (_, index) => {
+    void Promise.all(reflections.map(async (_, index) => {
       if (tracks[index]) return;
-      if (v2) {
-        tracks[index] = await loadClip(engine, previewPath(14 + index));
-        return;
-      }
       const name = reflectionFile(current, index);
       tracks[index] = await loadClip(engine, `${name}.mp3`) ?? await loadClip(engine, `${name}.m4a`);
     })).finally(() => loadingReflections.delete(current));
@@ -469,10 +464,10 @@ export function createSoundscape(v2 = false) {
 
   // Keep the first-person reflections close to the listener while the fireworks and score dip in level.
   function playReflections() {
-    if (activeReflection || nextReflection >= dialogue.length || !master || !atmosphere ||
+    if (activeReflection || nextReflection >= reflections.length || !master || !atmosphere ||
       context?.state !== 'running' || failureStart === null || !audible || document.hidden) return;
-    while (nextReflection < dialogue.length) {
-      const cue = dialogue[nextReflection];
+    while (nextReflection < reflections.length) {
+      const cue = reflections[nextReflection];
       const age = outageClock - cue.at / STORY_RATE;
       if (age < 0) return;
       const clip = reflectionTracks.get(language)?.[nextReflection];

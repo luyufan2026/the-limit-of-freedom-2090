@@ -42,7 +42,7 @@ Open `http://127.0.0.1:5174/` for V2. Add `?classic=1` to use the baseline city 
 - Typed chapter policies, deterministic guard against skipping the career and consent stages, simulated agent input with explicit tool proposal confirmation, browser-local memory and separate reset.
 - The existing city renderer, original actors and blend, existing routes, signage/physical ecology fixtures and surface overlays for the three career events. Real 3D fountain has a common basin and four visual states; its footprint is registered in the street collision map.
 - A fountain conversation that plays automatically until the sharing decision and interactive simulated sharing authorization, with independent visual and audio selection, a limited duration, explicit accept/decline/exit, and no modification of the underlying body positions. The countdown is gated by completion of the new story events.
-- The original entrance, countdown and closing tracks play in both routes. Their commercial clearance is still unverified. Network loss ramps private visual effects down while local safety-mode choices are recorded. The final split screen plays three short voice tracks. The preview uses the original broadcast recordings at their natural playback rate.
+- The original entrance, countdown and closing tracks play in both routes. Their commercial clearance is still unverified. Network loss ramps private visual effects down while local safety-mode choices are recorded. The final split screen uses the original four harbor reflections. Camille, Adrian, Elias and Camille speak in that order. Both cuts share the same subtitle and audio timeline. The preview uses the original broadcast recordings at their natural playback rate.
 - World, Character, Agent Memory and Technical Demo panels. Replay clears narrative progress but preserves browser memory.
 
 ### Tests and performance
@@ -69,7 +69,7 @@ The deterministic and build checks passed; the real Chrome checks passed the pro
 
 ## New file map
 
-- `source/public/audio/visual-q/` contains 17 clips per language, plus 15 Mandarin street lines. Numbers 0–6 cover history, 7–9 cover the assistants, 10–13 cover the fountain, and 14–16 cover the closing reflections.
+- `source/public/audio/visual-q/` contains 17 clips per language, plus 15 Mandarin street lines. Numbers 0–6 cover history, 7–9 cover the assistants, 10–13 cover the fountain, and 14–16 are unused early closing takes. Both cuts play the published `reflection-en-1` through `reflection-en-4` or corresponding Mandarin tracks.
 
 - `source/src/narrative/characters.ts`: bilingual profiles, history, hardware and dialogue data.
 - `source/src/narrative/state.ts`: chapter policy, consent, memory, bounded simulated agent proposal adapter.

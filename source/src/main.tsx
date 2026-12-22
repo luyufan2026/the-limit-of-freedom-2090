@@ -7,7 +7,7 @@ import type { Mode } from './perception';
 import { NETWORK_BEAT, type Chapter } from './story';
 import { assistants, assistantNames, createAssistantVoice } from './private-assistant';
 import { copy, type Language } from './locale';
-import { reflectionAt, closingLineAt } from './firework-dialogue';
+import { reflectionAt } from './firework-dialogue';
 import { SPLIT_ORDER } from './split-view';
 import './style.css';
 import { Prelude, newNarrative } from './narrative/prelude';
@@ -315,7 +315,7 @@ function App({ narrative }: { narrative?: Narrative }) {
   const personalFault = chapter === 'climax' && dramatic.phase < NETWORK_BEAT && dramatic.mode !== 'physical';
   const allPerspectivesViewed = visited.length === PEOPLE.length;
   const nextIsNetwork = allPerspectivesViewed && !networkVisited;
-  const reflection = dramatic.split === 'harbor' ? (narrative ? closingLineAt : reflectionAt)(dramatic.storyTime, language) : undefined;
+  const reflection = dramatic.split === 'harbor' ? reflectionAt(dramatic.storyTime, language) : undefined;
 
   return <main ref={experience} className="experience" aria-label={t.title} data-chapter={chapter} data-narrative={chapter==='intro'&&!inPrelude?'language':narrative?.chapter}>
     <div className="viewport" ref={host} />

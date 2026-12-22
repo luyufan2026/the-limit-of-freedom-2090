@@ -97,7 +97,16 @@ try{
       await page.waitForFunction(()=>window.__experience.audio().score.file==='finale-some-other-place.mp3' && window.__experience.audio().score.playing);
       await page.evaluate(()=>window.setRate(1));
       await page.waitForFunction(()=>window.__experience.snapshot().split==='harbor',null,{timeout:90000});
-      await page.waitForFunction(()=>window.__experience.audio().reflectionCues===3,null,{timeout:90000});
+      // Both cuts use the published harbor dialogue, in the same three panes.
+      for (const [speaker, phrase] of [
+        ['french', "I really don't know how long"],
+        ['cyberpunk', 'Is the world I see'],
+        ['rainforest', 'The world we see in dreams'],
+        ['french', "Maybe I've been living"],
+      ]) {
+        await page.locator('.reflection-caption[data-speaker="' + speaker + '"]').filter({hasText:phrase}).waitFor({timeout:45000});
+      }
+      await page.waitForFunction(()=>window.__experience.audio().reflectionCues===4,null,{timeout:90000});
       await page.evaluate(()=>window.setRate(5));
       await page.waitForFunction(()=>window.__experience.snapshot().chapter==='finale',null,{timeout:180000});
       assert.equal(await page.locator('main').getAttribute('data-narrative'),'postExperience');
